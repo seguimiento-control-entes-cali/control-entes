@@ -1,5 +1,5 @@
 -- Comprobar si el script 27 está instalado (SOLO LECTURA: no cambia nada).
--- Huellas = md5 del cuerpo de current_rol() sin espacios: 27_admin_exige_codigo.sql:28-42 y 14_seguridad_y_resumen.sql:14.
+-- Huellas = md5 del cuerpo de current_rol() sin espacios: 27_admin_exige_codigo.sql:28-42 y 14_seguridad_y_resumen.sql:14-25.
 -- Resultado en producción (29-dic-2026): «con el 27». Detalle: docs/backend/COMPROBACION_SCRIPT_27.md
 -- Compara la función current_rol() de la base con la del script 27 y con la anterior (script 14).
 select

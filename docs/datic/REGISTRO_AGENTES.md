@@ -469,3 +469,4 @@ este agente).
 |---|---|---|
 | 26-nov-2026 | Haiku | Consulta web ajena al proyecto |
 | 16-dic-2026 | Haiku | Consulta web ajena al proyecto |
+| 29-dic-2026 | Validador | Opus | PR #277 (comprobación de solo lectura del script 27): VALIDADO CON CORRECCIONES. Huellas recalculadas en PGlite instalando el cuerpo de `current_rol()` de cada script: 01 → d702661d… («distinta: revisar»), 14 → bd32fa46… («antes del 27»), 27 → d5f0969e… («con el 27»; también con CRLF y sangría); ningún script posterior reescribe el cuerpo (45 solo permisos; 42, 45, 49, 51, 53 solo comprueban que exista); consulta sin escrituras ni «drop»/«truncate»; formato y lint en verde. Corregido: el documento decía que ningún otro script reemplaza el cuerpo (el 01 sí, versión original) y la cita del 14 pasa a 14-25 | `docs/comprobacion-script-27` · PR #277 |

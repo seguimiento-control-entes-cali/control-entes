@@ -15,10 +15,11 @@ La consulta compara el cuerpo de `public.current_rol()` en la base, sin espacios
 | Versión | Origen | Huella |
 |---|---|---|
 | Script 27 | `27_admin_exige_codigo.sql:28-42` | `d5f0969eab07019c0a21490834909a95` |
-| Anterior (script 14) | `14_seguridad_y_resumen.sql:14` | `bd32fa46546a110bac235df509dc2052` |
+| Anterior (script 14) | `14_seguridad_y_resumen.sql:14-25` | `bd32fa46546a110bac235df509dc2052` |
 
-Los demás scripts que mencionan `current_rol()` no reemplazan su cuerpo. El 45 solo ajusta sus permisos
-(`45_cuentas_nuevas_inactivas.sql:135-138`).
+Solo tres scripts escriben el cuerpo de `current_rol()`: el 01 (versión original, `01_schema.sql:76`; con ella la consulta
+responde «distinta: revisar»), el 14 y el 27. Los demás que la mencionan no reemplazan su cuerpo: el 45 solo ajusta sus
+permisos (`45_cuentas_nuevas_inactivas.sql:135-138`) y otros (42, 45, 49, 51, 53) solo comprueban que exista.
 
 Antes de usarla, la consulta se probó en PGlite con la función tal como la escribe el 27: respondió «con el 27».
 
