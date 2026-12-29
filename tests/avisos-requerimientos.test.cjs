@@ -370,6 +370,10 @@ const leer = f => fs.readFileSync(path.join(RAIZ, f), 'utf8');
     const sv = R.armarCopiaCi({ requerimientos: [], vencidos: [req('d28', '2026-12-28')], dependencias: deps, entes, sitio: '', hoy: '2026-12-30', aDependencias: false });
     assert.ok(sv.asunto === 'Copia: requerimientos vencidos sin respuesta' && /^[\x20-\x7e]+$/.test(sv.asunto)); ok();
     assert.ok(!sv.texto.includes('· Vencen en')); ok();
+    // Solo vencidos: la introducción no dice «vencen dentro de 2 días hábiles (0)» (validación del PR #282)
+    assert.ok(sv.texto.includes('le enviamos por dependencia los requerimientos de entes de control que ya se vencieron sin respuesta registrada (1), con los días') && !sv.texto.includes('(0)') && !sv.texto.includes('vencen dentro de')); ok();
+    // Con las dos partes, la introducción cuenta las dos
+    assert.ok(c.texto.includes('que vencen dentro de 2 días hábiles (1) y los que ya se vencieron sin respuesta registrada (4)')); ok();
     // Sin vencidos: el correo de antes del 69, sin cambios
     const sin = R.armarCopiaCi({ requerimientos: [req('ene4', '2027-01-04')], dependencias: deps, entes, sitio: '', hoy: '2026-12-30', aDependencias: false });
     assert.ok(sin.asunto === 'Copia: requerimientos que vencen en 2 dias habiles' && sin.texto.includes('Secretaría Uno (1)') && !/vencid/i.test(sin.texto)); ok();

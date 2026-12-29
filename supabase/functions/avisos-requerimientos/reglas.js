@@ -304,8 +304,12 @@ export function armarCopiaCi({ requerimientos, vencidos = [], dependencias, ente
     if (g.vencido.length) bloques.push({ titulo: `${nombre} · Vencidos sin respuesta (${g.vencido.length})`, filas: g.vencido.map(lineaVencido(entes, hoy)) });
   }
   const destino = aDependencias ? 'A cada dependencia se le envió el aviso.' : 'Por ahora este aviso se envía solo a usted: las dependencias no lo reciben.';
+  /* Solo vencidos: sin la parte «vencen dentro de 2 días hábiles (0)» (validación del PR #282) */
+  const partes = requerimientos.length
+    ? `los requerimientos de entes de control que vencen dentro de ${HABILES_ANTES} días hábiles (${requerimientos.length}) y los que ya se vencieron sin respuesta registrada (${vencidos.length})`
+    : `los requerimientos de entes de control que ya se vencieron sin respuesta registrada (${vencidos.length})`;
   const intro = conVencidos
-    ? `Para su seguimiento, con corte al ${fechaLarga(hoy)}, le enviamos por dependencia los requerimientos de entes de control que vencen dentro de ${HABILES_ANTES} días hábiles (${requerimientos.length}) y los que ya se vencieron sin respuesta registrada (${vencidos.length}), con los días que lleva vencido cada uno. Cada vencido se le informa una sola vez. ` + destino
+    ? `Para su seguimiento, con corte al ${fechaLarga(hoy)}, le enviamos por dependencia ${partes}, con los días que lleva vencido cada uno. Cada vencido se le informa una sola vez. ` + destino
     : `Para su seguimiento, estos requerimientos de entes de control vencen dentro de ${HABILES_ANTES} días hábiles, con corte al ${fechaLarga(hoy)}. ` + destino;
   const parrafos = ['Respetado(a) enlace de Control Interno:', intro];
   const cierre = `El estado de cada caso se puede consultar en la aplicación Control de Entes${sitio ? ' (' + sitio + ')' : ''}.`;
