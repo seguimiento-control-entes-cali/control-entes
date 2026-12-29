@@ -273,7 +273,8 @@ if (!ANTES) {
   eq(rd[rd.length - 1].rows[0], { aviso_apagado: true, tarea_apagada: true }, 'deshacer_66 sin pg_cron: aviso apagado');
   await d.exec(`create schema cron;
     create table cron.job (jobid bigint primary key, jobname text, active boolean);
-    insert into cron.job values (7, 'avisos-requerimientos', true), (8, 'respaldo-semanal', true);
+    -- La tarea ajena va primero (jobid menor e insertada antes): así una búsqueda que no filtre por nombre la apagaría
+    insert into cron.job values (6, 'respaldo-semanal', true), (7, 'avisos-requerimientos', true);
     create function cron.alter_job(job_id bigint, schedule text default null, command text default null, database text default null,
       username text default null, active boolean default null) returns void language sql as
       $$ update cron.job set active = coalesce(alter_job.active, cron.job.active) where jobid = job_id $$;`);
@@ -281,7 +282,7 @@ if (!ANTES) {
   rd = await d.exec(DESHACER);
   eq(rd[rd.length - 1].rows[0], { aviso_apagado: true, tarea_apagada: true }, 'deshacer_66: aviso y tarea apagados');
   eq((await d.query(`select jobname, active from cron.job order by jobid`)).rows,
-    [{ jobname: 'avisos-requerimientos', active: false }, { jobname: 'respaldo-semanal', active: true }], 'deshacer_66 solo apaga su tarea');
+    [{ jobname: 'respaldo-semanal', active: true }, { jobname: 'avisos-requerimientos', active: false }], 'deshacer_66 solo apaga su tarea');
   const trasDeshacer = await leer();
   eq([trasDeshacer.estado, trasDeshacer.copia_ci, trasDeshacer.avisos_activo], ['con el 66', 'enlace.ci@cali.gov.co', 'false'],
     'deshacer_66 conserva tabla, columnas y correo');

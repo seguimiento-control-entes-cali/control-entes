@@ -75,9 +75,12 @@ el número 0 y que cuente 1 con un aviso ficticio. Con la ruta vieja la prueba f
 | 67 | NO ejecutado (la tarea no existe en prueba) |
 
 md5 del 66 informado por quien lo ejecutó: `73b80e0620501327beb65eb78f756ea8`. El archivo de main (a53a067) da
-`aef5a6dfa88b956ef0142fefef204e53` (igual al de `VALIDACION_PR_275.md`); no se pudo reproducir el primero con variantes
-del texto (sin salto final, CRLF, salto inicial, hasta `commit;`): **por verificar** a qué texto corresponde. La
-verificación 7/7 y la lectura «con el 66» (huella de `respaldo_lote` = la del 66) indican que se instaló el script de main.
+`aef5a6dfa88b956ef0142fefef204e53` (igual al de `VALIDACION_PR_275.md`). La diferencia es solo de codificación: la copia
+local de Claude se guardó con PowerShell, que le agregó la marca BOM UTF-8 al inicio y cambió los saltos de línea a CRLF;
+el archivo de main con BOM y CRLF da exactamente `73b80e06…`, y la copia sin BOM y con LF da `aef5a6df…` (comprobado por el
+validador del PR #278 sobre los bytes de `git show origin/main:supabase/66_avisos_requerimientos.sql`: 16.043 bytes, sin
+BOM ni CR). Lo que se ejecutó en Supabase fue el texto del archivo leído (desde `begin;` hasta la verificación final), no
+los bytes del BOM; la verificación 7/7 y la lectura «con el 66» (huella de `respaldo_lote` = la del 66) lo confirman.
 md5 de main de los demás archivos (calculados en esta tarea): 67 `043ff4211f91e2b6290e85ccbf3cfa3c`, `respaldo/index.ts`
 `2377c5a120e529f70506ed97eaddd32b`, `respaldo/cifrado.js` `fd7765fb75d868f1ea0c2d385ecd92a7`, `avisos-requerimientos/index.ts`
 `b73131841e6297274ce06fbf21f6ebad`, `reglas.js` `d5849fa430b5379e76c5991dea6ec579`: iguales a los desplegados.
@@ -107,4 +110,7 @@ poniendo un mismo valor nuevo en los dos lugares (Claude no escribe secretos). E
 `CE_PGLITE=<carpeta con node_modules/@electric-sql/pglite> node tests/avisos-requerimientos-66.test.mjs`: 83 verificaciones
 (base como producción sin el 24 y con el 00 completo; lectura previa antes y después, `req_avisos_filas` numérico y que
 cuenta filas reales; reversa con y sin pg_cron). `CE_PROBAR_COMO=antes` (sin el 66) falla. Mutaciones de esta tarea: la ruta
-vieja del xpath y una reversa que no desactiva la tarea, ambas detectadas.
+vieja del xpath y una reversa que no desactiva la tarea, ambas detectadas. Validador del PR #278: repitió la del xpath y 5 mutaciones más de `deshacer_66.sql` (no
+apaga la casilla, apaga otra tarea, no llama a `alter_job`, borra el correo de Control Interno, toma cualquier tarea sin
+filtrar por nombre); la última no se detectaba porque la tarea simulada del 66 era la primera fila, y la prueba ahora pone
+la tarea ajena primero: todas detectadas.
