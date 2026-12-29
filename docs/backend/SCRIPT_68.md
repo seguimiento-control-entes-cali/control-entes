@@ -4,8 +4,9 @@ Archivos: `supabase/68_avisos_solo_control_interno.sql`. Lectura previa: `supaba
 Función: `supabase/functions/avisos-requerimientos/` (`index.ts` y `reglas.js`). Pruebas: `tests/avisos-solo-ci-68.test.mjs`
 (PGlite), `tests/avisos-requerimientos.test.cjs` (sección 9) y `tests/avisos-requerimientos-funcion.test.mjs` (casos 10 a 15).
 
-Estado: implementado, **sin validar** por otro agente. **No ejecutado** en `control-entes-prueba` ni en producción. La
-función `avisos-requerimientos` con este cambio **no está desplegada**.
+Estado: validado por otro agente (`VALIDACION_PR_280.md`) y unido (PR #280, main 32916d5). **Ejecutado** en `control-entes-prueba`
+y en producción el 29-dic-2026, con la función desplegada en las dos y el aviso **encendido solo para el enlace de Control**
+**Interno** en producción (ver «Ejecución»).
 
 ## Qué hace (decisión de Erika del 29-dic-2026)
 
@@ -59,3 +60,38 @@ ignora y se comporta como el 66.
 3. Producción: lo mismo, con su lectura previa.
 4. Desplegar la función `avisos-requerimientos` de main (primero prueba, luego producción). Desplegarla antes del 68 también es
    seguro: va solo a Control Interno.
+
+## Ejecución (29-dic-2026, Claude, autorización permanente; conector comprobado: solo los dos proyectos de Entes)
+
+Archivos de main 32916d5 (md5): 68 `bc6c5b4c…`, `lectura_previa_68` `e4d4d37d…`, `index.ts` `a4e96c7d…`, `reglas.js`
+`a73df795…`, 67 `043ff421…`. Ninguno contiene «drop» ni «truncate». El 68 se ejecutó sin el encabezado de comentarios
+(órdenes idénticas a las del archivo).
+
+**Prueba (`control-entes-prueba`).**
+- Lectura previa: «antes del 68», `a_dependencias` nulo, aviso apagado, copia vacía, 6 requerimientos, 0 reservas, auditoría
+  1789, 0 eslabones rotos.
+- 68 → 4/4 true. Después: `a_dependencias` false, mismos conteos.
+- Función `avisos-requerimientos` versión 3 (`ezbr_sha256` `4f8424d6…`, `verify_jwt` false). Sin sesión, con token
+  basura y con clave falsa: 401.
+- Envío de prueba con el interruptor APAGADO: dos requerimientos ficticios de la dependencia 1 (uno vence el 31-dic, a 2 días
+  hábiles; otro vencido el 28-dic) y un titular ficticio de esa dependencia con el correo de Erika; copia a Control Interno =
+  el correo de Erika. Llamada como la tarea: 200, `enviados` 1, `avisos` 0, `copiaCi` 1, `a_dependencias` false;
+  `req_avisos` solo con la fila `copia_ci`. Erika confirmó que le llegó **un solo correo** (la copia): el aviso a la
+  dependencia no salió. Datos ficticios borrados (6 requerimientos, 0 reservas) y aviso apagado otra vez.
+- 67: tarea `avisos-requerimientos` jobid 3, `5 12 * * 1-5`, creada inactiva, lee la bóveda y sin dirección escrita.
+
+**Producción (`control-entes`).**
+- Lectura previa: «antes del 68», aviso apagado, copia vacía, 170 requerimientos, 0 reservas, auditoría 614, 0 eslabones rotos.
+- 68 → 4/4 true. Después: `a_dependencias` false, mismos conteos.
+- Función versión 5 (`ezbr_sha256` `4f8424d6…`, igual a la de prueba). Por verificar: el panel la numera 5 aunque la
+  anterior anotada era la 1. Para volver atrás: la de a53a067 (`ezbr` `9ffb090d…`). 401 en los tres casos; `/v3/` 200.
+  Con el aviso apagado, la llamada como la tarea respondió «desactivado en Configuración».
+- 67: jobid 3, `5 12 * * 1-5` (7:05 a. m. de Colombia, de lunes a viernes), creada inactiva. Tareas previas sin cambio
+  (resumen-semanal inactiva, respaldo diario activa).
+- **Encendido** (decisión de Erika, 29-dic-2026: «solo quiero enviar a Hervin»): `avisos_req_copia_ci` = correo del enlace
+  de Control Interno, `avisos_req_a_dependencias` = false, `avisos_req_activo` = true y tarea 3 activa. Auditoría 615 (+1
+  por el cambio de configuración), 0 eslabones rotos.
+- Abiertos en la ventana: uno solo (vence el 7-ene-2027), así que la primera copia sale el **martes 5-ene-2027 a las 7:05 a. m.**
+  Por verificar ese día: respuesta 200 con `copiaCi` 1, la notificación «Control Interno» y que no salió nada a las
+  dependencias.
+- Para apagar: quitar la casilla del aviso en Configuración (o `avisos_req_activo` = false).
