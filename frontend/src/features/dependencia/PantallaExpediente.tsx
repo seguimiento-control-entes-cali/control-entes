@@ -376,7 +376,9 @@ export function PantallaExpediente({ perfil }: { perfil: Perfil }) {
                       }}
                     >
                       <td className="mono">{r.v}</td>
-                      <td className="mono">{r.rad || '—'}</td>
+                      <td className="mono celda-recortada" title={r.rad || undefined}>
+                        {r.rad || '—'}
+                      </td>
                       <td>{r.ente}</td>
                       <td className="asunto">{textoCorto(ocultarDatosPersonales(r.asu), 90)}</td>
                       <td>{formatoCorto(r.fmax)}</td>

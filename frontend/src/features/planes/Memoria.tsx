@@ -151,7 +151,9 @@ export function TabDocumentos({
                       </div>
                     )}
                   </td>
-                  <td className="mono">{x.radicado_orfeo || '—'}</td>
+                  <td className="mono celda-recortada" title={x.radicado_orfeo || undefined}>
+                    {x.radicado_orfeo || '—'}
+                  </td>
                   <td>
                     {formatoFechaHora(x.created_at)}
                     <div className="muted" style={{ fontSize: '.72rem' }}>
