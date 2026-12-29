@@ -3,7 +3,8 @@
 Archivo: `supabase/65_motivos_sin_espacios_en_blanco.sql`. Lectura previa: `supabase/consultas/lectura_previa_65.sql`.
 Reversa: `supabase/consultas/deshacer_65.sql`. Prueba: `tests/motivos-sin-blancos-65.test.mjs` (PGlite).
 
-Estado: implementado (PR #274), validado con correcciones por otro agente (`docs/datic/VALIDACION_PR_274.md`) y **sin ejecutar** en Supabase (ni prueba ni producción).
+Estado: implementado (PR #274), validado con correcciones por otro agente (`docs/datic/VALIDACION_PR_274.md`) y
+**ejecutado en `control-entes-prueba` y en producción** (detalle en «Ejecución», al final).
 
 ## Qué problema resuelve (observación O-2 del PR #266)
 
@@ -55,8 +56,8 @@ Huella = md5 del código sin comentarios ni espacios (como el 58 y el 64):
 | `corregir_requerimiento(…8 argumentos)` | `c62663e4f76f44162b0090194318dee4` | `015767e5e14c0c352a622f25b5079042` |
 | `reabrir_requerimiento(uuid,text)` | `2f679fb3e54a98ba66d9e2848281938e` | `cd1761760d00fcd2a7f1dfda5ec8510a` |
 
-Calculadas en PGlite con el instalador 00. Que en Supabase den lo mismo: por verificar con la lectura previa (debe decir
-«antes del 65»).
+Calculadas en PGlite con el instalador 00. En Supabase coincidieron: en `control-entes-prueba` la lectura previa dijo
+«antes del 65» y después «con el 65»; en producción la lectura posterior dijo «con el 65» (la previa no quedó registrada).
 
 - Si una función existe y no es ninguna de las dos versiones, o no tiene la seguridad o el `search_path` esperados, el 65 se
   detiene sin cambiar nada. Una sola transacción; se puede repetir.
@@ -77,6 +78,20 @@ Requiere el 60, el 62 y el 63, que ya están ejecutados en `control-entes-prueba
 
 Reversa (`deshacer_65.sql`, solo con aprobación de Erika): devuelve las cinco funciones a las del 60, 62 y 63, letra por
 letra, con sus permisos; conserva la restricción nueva de `pm_motivos`. Lectura previa después: «revertido (deshacer_65)».
+
+## Ejecución
+
+Archivos de main fed66de: `65_motivos_sin_espacios_en_blanco.sql` md5 bf74f518…, `lectura_previa_65.sql` md5 aadaacce….
+Los pegó Erika en Edge, en el SQL Editor (el conector de Supabase estaba en otra cuenta).
+
+| Base | Cuándo | Lectura previa | 65 | Lectura después |
+|---|---|---|---|---|
+| `control-entes-prueba` (znyodmfsuqegjhaknggt) | 29-dic-2026, 12:10-12:14 a. m. | «antes del 65», funciones del 60/62/63, `motivos_sin_texto` 0, `restriccion_motivos` false, auditoría 1776, 0 eslabones rotos | 7/7 `true` | «con el 65», las cinco «del 65», 0, `true`, 1776, 0 |
+| producción `control-entes` (xnerfqmjgunqddpwpoep) | ejecutado antes de las 12:55 a. m. del 29-dic-2026 (hora exacta no registrada) | no quedó captura | no quedó captura de las 7 columnas | 12:55-12:56 a. m.: «con el 65», cierre/anotar/eliminar/corregir/reabrir «del 65», `seguridad`: solo se alcanza a leer el comienzo, el de `anotar` (sd, `search_path=""`, dueño postgres, authenticated/postgres/service_role); las otras cuatro funciones, por verificar; `motivos_sin_texto` 0, `restriccion_motivos` `true`, auditoría 551, 0 eslabones rotos |
+
+En producción la pestaña del SQL Editor se cerró antes de guardar la captura del 65. La lectura posterior confirma que
+quedó instalado y que no cambió datos: la auditoría sigue en 551 filas, igual que tras el 63 y el 64 (28-dic-2026), y la
+cadena está íntegra. No hace falta repetirlo.
 
 ## Pruebas
 
