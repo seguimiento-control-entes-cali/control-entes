@@ -7,6 +7,8 @@
 // Decisión de Erika (20 y 28-dic-2026): los avisos de vencimiento van a la dependencia responsable y al Super
 // administrador; COPIA al enlace de Control Interno que hace seguimiento a los vencidos, SOLO de los requerimientos que
 // vencen dentro de exactamente 2 días hábiles (no de las acciones de planes: esas siguen en avisos-planes).
+// Decisión de Erika (29-dic-2026, script 68): «por ahora solo al enlace de Control Interno»: mientras config.avisos_req_a_dependencias no sea
+// true, SOLO sale la copia al enlace de Control Interno (enviarADependencias y planEnvio, abajo).
 //
 // Cuándo se avisa un requerimiento abierto (requerimientos.estado = 'abierto'), por su fecha_limite:
 //   * "previo": cuando faltan 2 días hábiles o menos para la fecha límite (hábiles = días hábiles después de hoy y
@@ -133,6 +135,33 @@ export function porDependencia({ previo, vencido }) {
   return m;
 }
 
+/*
+ * Script 68 (decisión de Erika del 29-dic-2026: «por ahora solo al enlace de Control Interno»): ¿se envían también los correos a las
+ * dependencias? Solo si config.avisos_req_a_dependencias es EXACTAMENTE true. Si la columna no existe (68 sin ejecutar),
+ * llega undefined y cuenta como false: lo seguro es NO escribir a las dependencias, que es lo que Erika decidió.
+ */
+export const enviarADependencias = cfg => !!cfg && cfg.avisos_req_a_dependencias === true;
+/* ¿El error de PostgREST es porque falta la columna del 68? (lo dice el mensaje: «column config.avisos_req_a_dependencias
+   does not exist», código 42703). Otro error (otra columna, sin permiso…) no cuenta. */
+export const faltaColumna68 = error =>
+  !!error && /avisos_req_a_dependencias/.test(`${error.message || ''} ${error.details || ''} ${error.hint || ''}`);
+
+/**
+ * Qué se envía hoy: los grupos por dependencia (vacío si el aviso va solo a Control Interno) y la lista de la copia a CI
+ * (vacía si no hay correo del enlace). `nota` explica por qué no sale nada, si es el caso.
+ * @param {{elegidos: {previo: object[], vencido: object[], copiaCi: object[]}, aDependencias: boolean, copiaCi: string}} p
+ */
+export function planEnvio({ elegidos, aDependencias, copiaCi }) {
+  const grupos = aDependencias ? porDependencia(elegidos) : new Map();
+  const copia = copiaCi ? elegidos.copiaCi : [];
+  let nota = '';
+  if (!aDependencias && !copiaCi)
+    nota = 'El aviso va solo al enlace de Control Interno y no hay correo del enlace en Configuración: no se envía nada.';
+  else if (!aDependencias && !copia.length)
+    nota = 'El aviso va solo al enlace de Control Interno y hoy no hay requerimientos que venzan en exactamente 2 días hábiles: no se envía nada.';
+  return { grupos, copia, nota };
+}
+
 /* El titular de la dependencia en el directorio, solo con correo @cali.gov.co (igual que avisos-planes) */
 export function titularDe(directorio, nombreDependencia) {
   const contactos = directorio.filter(x => x.organismo === nombreDependencia && DOMINIO.test(String(x.correo || '').toLowerCase()));
@@ -210,7 +239,7 @@ export function armarCorreo({ dependencia, titular, sinTitular, previo, vencido,
  * dependencia. Un solo correo al día.
  * @param {{requerimientos: object[], dependencias: Map, entes: Map, sitio: string, hoy: string}} p
  */
-export function armarCopiaCi({ requerimientos, dependencias, entes, sitio, hoy }) {
+export function armarCopiaCi({ requerimientos, dependencias, entes, sitio, hoy, aDependencias = true }) {
   const grupos = new Map();
   for (const r of requerimientos) {
     const nombre = (dependencias.get(r.dependencia_id) || {}).nombre || 'Sin dependencia asignada';
@@ -219,7 +248,8 @@ export function armarCopiaCi({ requerimientos, dependencias, entes, sitio, hoy }
   }
   const bloques = [...grupos].sort((a, b) => a[0].localeCompare(b[0], 'es')).map(([nombre, l]) => ({ titulo: `${nombre} (${l.length})`, filas: l.map(linea(entes)) }));
   const parrafos = ['Respetado(a) enlace de Control Interno:',
-    `Para su seguimiento, estos requerimientos de entes de control vencen dentro de ${HABILES_ANTES} días hábiles, con corte al ${fechaLarga(hoy)}. A cada dependencia se le envió el aviso.`];
+    `Para su seguimiento, estos requerimientos de entes de control vencen dentro de ${HABILES_ANTES} días hábiles, con corte al ${fechaLarga(hoy)}. ` +
+      (aDependencias ? 'A cada dependencia se le envió el aviso.' : 'Por ahora este aviso se envía solo a usted: las dependencias no lo reciben.')];
   const cierre = `El estado de cada caso se puede consultar en la aplicación Control de Entes${sitio ? ' (' + sitio + ')' : ''}.`;
   return { asunto: 'Copia: requerimientos que vencen en 2 dias habiles', texto: texto(parrafos, bloques, cierre), html: html(parrafos, bloques, cierre), n: requerimientos.length };
 }

@@ -194,7 +194,7 @@ const previa = d => ejecutarYVerificar(d, leerConsulta('lectura_previa_56.sql'))
 // El 60 amplía respaldo_lote (pm_motivos): el 56 se prueba tal cual sobre una base con el 56 y sin el 60, con los mismos datos
 await db.close();
 db = await abrirPglite('base con el 56 y sin el 60');
-await db.exec(instaladorSin(['60', '66'])); // sin el 60, el 66 no amplía la copia: se quita también
+await db.exec(instaladorSin(['60', '66', '68'])); // sin el 60, el 66 no amplía la copia: se quita también
 await poblar(db);
 const TODO = { lote_del_56: true, service_role_puede: true, usuarios_no_pueden: true, ninguna_tabla_fuera: true };
 eq(await previa(db), { estado_lote: 'con el 56', descargas_existe: true, fuera_de_la_copia: null }, 'lectura previa con el 56 puesto');
@@ -221,7 +221,7 @@ await db.close();
 // 5. Base sin la tabla (sin el 53)
 // ---------------------------------------------------------------------------------------------------------------------
 db = await abrirPglite('base sin el 53');
-await db.exec(instaladorSin(['53', '60', '66'])); // el 60 pide la respaldo_lote del 56 y la cambia (y el 66, la del 60)
+await db.exec(instaladorSin(['53', '60', '66', '68'])); // el 60 pide la respaldo_lote del 56 y la cambia (y el 66, la del 60)
 eq(await previa(db), { estado_lote: 'con el 56', descargas_existe: false, fuera_de_la_copia: null }, 'el 56 se instala aunque no exista descargas');
 await db.query('insert into auth.users (id, email) values ($1, $2)', [ADMIN, 'admin.ficticio@cali.gov.co']);
 {
@@ -240,7 +240,7 @@ await db.close();
 // ---------------------------------------------------------------------------------------------------------------------
 // 7a. Producción antes del 43 y sin el 24: sus copias no traen columnas que hoy son obligatorias (pm_planes.suscrito_nombre, config.avisos_activo…)
 const vieja = await abrirPglite('producción antes del 43');
-await vieja.exec(instaladorSin(['24', '37', '43', '50', '51', '52', '53', '54', '55', '56', '60', '66']));
+await vieja.exec(instaladorSin(['24', '37', '43', '50', '51', '52', '53', '54', '55', '56', '60', '66', '68']));
 await vieja.exec(fs.readFileSync(path.join(RAIZ, 'tests', 'sql', 'datos_ficticios_respaldo.sql'), 'utf8'));
 await vieja.query('insert into auth.users (id, email) values ($1, $2)', [ADMIN, 'admin.ficticio@cali.gov.co']);
 const CV = await cadena(vieja);
@@ -287,7 +287,7 @@ await vieja.close();
 // ---------------------------------------------------------------------------------------------------------------------
 {
   const d = await abrirPglite('producción con el 55');
-  await d.exec(instaladorSin(['24', '37', '56', '60', '66'])); // el 60 va después del 56 (y el 66 después del 60)
+  await d.exec(instaladorSin(['24', '37', '56', '60', '66', '68'])); // el 60 va después del 56 (y el 66 después del 60)
   const quien = async () => Object.fromEntries((await d.query(`select r, has_function_privilege(r, 'public.respaldo_lote(text, text, integer, integer)', 'execute') as p from unnest(array['anon', 'authenticated', 'service_role']) r`)).rows.map(x => [x.r, x.p]));
   // Con el 55, una función nueva nace sin ejecución para anon ni authenticated
   await d.exec("begin; create function public.nueva_56() returns int language sql as 'select 1'");
