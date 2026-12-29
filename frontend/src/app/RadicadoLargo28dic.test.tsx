@@ -13,6 +13,9 @@ import fuenteExpediente from '../features/dependencia/PantallaExpediente.tsx?raw
 import fuenteMemoria from '../features/planes/Memoria.tsx?raw';
 import fuenteRequerimientos from '../features/requerimientos/PantallaRequerimientos.tsx?raw';
 import fuenteHistorico from '../features/historico/PantallaHistorico.tsx?raw';
+import fuenteEvaluacion from '../features/planes/Evaluacion.tsx?raw';
+import fuenteImportar from '../features/planes/Importar.tsx?raw';
+import fuenteNorma from '../features/planes/Norma.tsx?raw';
 
 afterEach(cleanup);
 
@@ -89,6 +92,40 @@ describe('radicado largo · demás tablas de la 3.0', () => {
         expect(c, c).toMatch(/className="[^"]*\bmono\b[^"]*\bcelda-recortada\b/);
         const campo = CAMPOS.exec(c.replace(/^<td\b[^>]*>/, ''))?.[1];
         expect(c, c).toContain(`title={${campo} || undefined}`);
+      }
+    });
+  }
+});
+
+// Validador del PR #272: el número del hallazgo es texto libre (sin maxLength en Formularios.tsx:641 ni límite de largo
+// en la base, supabase/13_planes_mejoramiento.sql:47) y la importación conserva el texto si pasa de 20 caracteres y no
+// encuentra un número (dominio/planes-importar.ts:777-783). En una celda `mono` (20ch sin partir) se montaba igual sobre
+// «Calificación», «Incidencia» o «Acción». Mismo arreglo.
+function celdasDeHallazgo(fuente: string): string[] {
+  const celdas: string[] = [];
+  const re = /<td\b[^>]*>[\s\S]*?<\/td>/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(fuente))) {
+    const apertura = /<td\b[^>]*>/.exec(m[0])?.[0] ?? '';
+    const contenido = m[0].slice(apertura.length);
+    if (/^\s*\{h(?: \? h)?\.numero\b[^}]*\}\s*<\/td>$/.test(contenido)) celdas.push(m[0]);
+  }
+  return celdas;
+}
+
+describe('número de hallazgo largo · tablas de planes', () => {
+  const casos: [string, string, number][] = [
+    ['Evaluación de la Contraloría', fuenteEvaluacion, 1],
+    ['Importar (hallazgos y acciones)', fuenteImportar, 2],
+    ['Nuevo plan (acciones)', fuenteNorma, 1]
+  ];
+  for (const [pantalla, fuente, esperadas] of casos) {
+    it(`${pantalla}: cada celda del número de hallazgo se recorta y lleva el número completo en title`, () => {
+      const celdas = celdasDeHallazgo(fuente);
+      expect(celdas.length, 'celdas encontradas').toBe(esperadas);
+      for (const c of celdas) {
+        expect(c, c).toMatch(/className="[^"]*\bmono\b[^"]*\bcelda-recortada\b/);
+        expect(c, c).toMatch(/title=\{h\??\.numero \|\| undefined\}/);
       }
     });
   }
