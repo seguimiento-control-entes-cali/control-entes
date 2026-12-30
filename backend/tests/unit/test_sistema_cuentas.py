@@ -233,6 +233,18 @@ def test_casilla_a_dependencias_del_68_es_un_cambio() -> None:
     )
 
 
+def test_fecha_del_ultimo_resumen_del_72_llega_como_en_el_directo() -> None:
+    """Validación del PR #291 (paridad B-51): el directo hace select * de config y trae avisos_req_ultimo_resumen; el
+    backend debe devolverla también (la escribe solo la función; la 3.0 no la edita)."""
+    from control_entes.modules.sistema.dominio.modelos import CAMPOS_CONFIGURACION
+
+    assert "avisos_req_ultimo_resumen" in CAMPOS_CONFIGURACION
+    datos = {"dias_rojo": 5, "correo_disciplinario": "", "avisos_req_ultimo_resumen": "2026-12-30"}
+    r = rutas_sistema.ConfiguracionGeneralRespuesta.model_validate(datos)
+    assert r.model_dump(exclude_unset=True)["avisos_req_ultimo_resumen"] == "2026-12-30"
+    assert "avisos_req_ultimo_resumen" not in rutas_sistema.CambiosConfiguracionEntrada.model_fields
+
+
 # --- Reglas del dominio de cuentas -------------------------------------------------------------------------------
 
 

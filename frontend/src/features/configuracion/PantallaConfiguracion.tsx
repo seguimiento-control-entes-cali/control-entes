@@ -449,7 +449,10 @@ function AvisoRequerimientos({ c, demo }: { c: ConfiguracionGeneral; demo: boole
           </div>
           {c.avisos_req_ultimo && (
             <div className="hint" style={{ marginBottom: 10 }}>
-              Último envío: {formatoFechaHora(c.avisos_req_ultimo)}. {c.avisos_req_ultimo_detalle || ''}
+              {/* Script 72: avisos_req_ultimo ya no avanza a diario (solo el día del resumen de cada 5 días): es hasta
+                  dónde se revisaron las respuestas, no la fecha del último envío. El detalle sí es de la última ejecución. */}
+              Respuestas revisadas hasta: {formatoFechaHora(c.avisos_req_ultimo)}. Última ejecución:{' '}
+              {c.avisos_req_ultimo_detalle || 'sin detalle'}
             </div>
           )}
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>

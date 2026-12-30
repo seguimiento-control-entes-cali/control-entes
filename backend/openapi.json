@@ -1787,6 +1787,17 @@
             ],
             "title": "Avisos Req Ultimo Detalle"
           },
+          "avisos_req_ultimo_resumen": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avisos Req Ultimo Resumen"
+          },
           "avisos_ultimo": {
             "anyOf": [
               {

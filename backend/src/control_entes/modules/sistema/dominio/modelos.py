@@ -40,6 +40,8 @@ CAMPOS_CONFIGURACION: Final[tuple[str, ...]] = (
     "avisos_req_ultimo_detalle",
     # Script 68: falso = el aviso de requerimientos va SOLO al enlace de Control Interno (Erika, 29-dic-2026)
     "avisos_req_a_dependencias",
+    # Script 72: fecha del último resumen de cada 5 días a Control Interno (la escribe la función; Erika, 30-dic-2026)
+    "avisos_req_ultimo_resumen",
     # Script 43: firmante por defecto de los planes (el Alcalde; decisión de Erika del 8-dic-2026)
     "firmante_planes_nombre",
     "firmante_planes_cargo",

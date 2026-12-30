@@ -84,6 +84,7 @@ class ConfiguracionGeneralRespuesta(BaseModel):
     avisos_req_ultimo: str | None = None
     avisos_req_ultimo_detalle: str | None = None
     avisos_req_a_dependencias: bool | None = None
+    avisos_req_ultimo_resumen: str | None = None
     firmante_planes_nombre: str | None = None
     firmante_planes_cargo: str | None = None
 

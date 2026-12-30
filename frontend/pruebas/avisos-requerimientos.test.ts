@@ -58,6 +58,22 @@ describe('aviso de requerimientos · resumen cada 5 días (script 72)', () => {
       'Hoy sale el resumen de cada 5 días a Control Interno (3 vencidos sin respuesta y 0 ya respondidos). Todavía no ha salido ninguno.'
     );
   });
+  // Validación del PR #291: un día de resumen sin nada que contar NO sale (index.ts: resumenEnviado solo con contenido)
+  it('hoy toca pero no hay nada que contar: dice que no sale y se intenta el siguiente día hábil', () => {
+    const t = textoResumenCincoDias({
+      ...base,
+      columna_72: true,
+      dia_resumen: true,
+      proximo_resumen: '2026-12-31',
+      ultimo_resumen: '2026-12-24',
+      copia_ci_vencidos: 0,
+      copia_ci_respondidos: 0
+    });
+    expect(t).toBe(
+      'Hoy toca el resumen de cada 5 días, pero no hay vencidos sin respuesta ni ya respondidos: no sale y se intenta el siguiente día hábil. El último salió el 24/12/2026.'
+    );
+    expect(t).not.toContain('Hoy sale');
+  });
 });
 
 describe('aviso de vencimiento de requerimientos · Configuración', () => {
