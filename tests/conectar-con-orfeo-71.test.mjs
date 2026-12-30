@@ -300,6 +300,17 @@ for (const completa of [false, true]) {
     const v3 = (await d.exec(SCRIPT)).at(-1).rows[0];
     ok(Object.values(booleanos(v3)).every(x => x === true), `${nombre}: el 71 se vuelve a ejecutar después de la reversa`);
     eq((await d.exec(LECTURA)).at(-1).rows[0].estado, 'con el 71', `${nombre}: otra vez «con el 71»`);
+    // Validación del PR #290: si alguien repite el 70 DESPUÉS del 71 (sin la reversa), la app sigue pudiendo pedir pero
+    // Control Interno pierde «Cerrar con ORFEO»: la lectura previa debe decir «A MEDIAS», no «con el 71» (antes, quitar
+    // la comparación de huellas de «con el 71» en lectura_previa_71 no rompía ninguna prueba).
+    await d.exec(TEXTO_70);
+    const lm = (await d.exec(LECTURA)).at(-1).rows[0];
+    eq([lm.estado, lm.cierre_orfeo_huella], ['A MEDIAS', 'la del 70'], `${nombre}: el 70 repetido después del 71: «A MEDIAS»`);
+    r = await F([CERRAR('ci', [{ entrada: ENT(4), salida: SAL(4) }])]);
+    contiene(res(r[0]), 'Solo el Super administrador cierra', `${nombre}: con el 70 repetido, Control Interno ya no cierra`);
+    const v4 = (await d.exec(SCRIPT)).at(-1).rows[0];
+    ok(Object.values(booleanos(v4)).every(x => x === true), `${nombre}: repetir el 71 después del 70 lo arregla`);
+    eq((await d.exec(LECTURA)).at(-1).rows[0].estado, 'con el 71', `${nombre}: y vuelve a «con el 71»`);
   }
   await d.close();
 }

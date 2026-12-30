@@ -93,7 +93,10 @@ con `req_avisos` (parte E, sección 7b del script):
    5. Hacer un ensayo dentro de una transacción deshecha: pedir como Control Interno ficticio, tomar, terminar y cerrar
       un ficticio.
 3. Producción: los mismos pasos, también la función `respaldo`. Sin «drop» ni «truncate»: va con el conector.
-4. Backend real: Manual Deploy. Sin él, las rutas nuevas dan 404 y la 3.0 vuelve sola a Supabase en esa pestaña.
+4. Backend real: Manual Deploy, ANTES de publicar la 3.0. Sin él, las rutas nuevas de la solicitud dan 404 y la 3.0
+   vuelve sola a Supabase en esa pestaña; pero «Cerrar con ORFEO» de Control Interno NO vuelve a Supabase: el backend
+   viejo lo rechaza con 403 (la ruta existe y era solo de admin) y la 3.0 muestra ese error
+   (frontend/src/datos/api/cliente.ts:3-4, :123-125). Validación del PR #290.
 5. Publicar la 3.0.
 
 Si la 3.0 se publica antes del 71, el botón y la tarjeta muestran «Falta ejecutar en Supabase el script
@@ -110,7 +113,7 @@ Para que «Cerrar con ORFEO» vuelva a ser solo del Super administrador, se ejec
 ## 6. Pruebas
 
 - `tests/conectar-con-orfeo-71.test.mjs`, con PGlite, en dos bases: como producción (sin el 24) y el 00 completo.
-  Resultado: 155 verificaciones. Con `CE_PROBAR_COMO=antes`, la prueba falla.
+  Resultado: 163 verificaciones (155 del implementador + 8 del validador: el 70 repetido después del 71). Con `CE_PROBAR_COMO=antes`, la prueba falla.
 - Pruebas de la 3.0: `frontend/src/app/ConectarOrfeo.test.tsx` y `frontend/src/app/Requerimientos.test.tsx`.
 - Backend: matriz de permisos (`tests/permisos/matriz_esperada.py`), contrato OpenAPI, topes de cuerpo y conteo de
   errores (95 operaciones con sesión).

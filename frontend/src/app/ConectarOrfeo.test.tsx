@@ -69,6 +69,25 @@ describe('3.0 · Conectar con ORFEO (demo)', () => {
     expect(await tarjeta()).toBeNull();
     expect(screen.queryByRole('button', { name: /Conectar con ORFEO/ })).toBeNull();
   });
+
+  // Validación del PR #290: la secretaría y el enlace no piden la revisión ni «Cerrar con ORFEO» (antes nada lo probaba
+  // para el secretario: agregarlo a PUEDEN_CONECTAR_ORFEO no rompía ninguna prueba)
+  for (const correo of ['secretaria.demo@cali.gov.co', 'enlace.demo@cali.gov.co'])
+    it(`${correo.split('.')[0]}: sin «Conectar con ORFEO» ni «Cerrar con ORFEO»`, async () => {
+      montar();
+      await entrar(correo);
+      expect(document.getElementById('conectar-orfeo')).toBeNull();
+      expect(screen.queryByRole('button', { name: /Conectar con ORFEO/ })).toBeNull();
+      const menu = within(screen.getByRole('navigation', { name: 'Menú principal' }));
+      fireEvent.click(menu.getByRole('link', { name: 'Requerimientos' }));
+      const tabla = await screen.findByRole('table', { name: 'Requerimientos de la vigencia' });
+      expect(within(tabla).getAllByRole('row').length).toBeGreaterThan(1);
+      expect(screen.queryByRole('button', { name: /^Cerrar con ORFEO$/ })).toBeNull();
+      fireEvent.click(within(tabla).getAllByRole('row')[1] as HTMLElement);
+      const det = await screen.findByRole('dialog');
+      expect(within(det).queryByRole('button', { name: /Cerrar con radicado ORFEO/ })).toBeNull();
+      expect(document.getElementById('conectar-orfeo')).toBeNull();
+    });
 });
 
 describe('dominio · texto del estado de la solicitud', () => {
