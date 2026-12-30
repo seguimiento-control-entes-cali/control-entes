@@ -1,6 +1,6 @@
 # Instalación y migración · Control de Entes
 
-Expediente técnico para DATIC · Estado al 28 de diciembre de 2026. Explica cómo instalar la aplicación desde cero, qué
+Expediente técnico para DATIC · Estado al 29 de diciembre de 2026. Explica cómo instalar la aplicación desde cero, qué
 variables y secretos necesita (solo nombres), las opciones de alojamiento, cómo trasladar los datos sin perder nada, y los
 respaldos.
 
@@ -12,8 +12,8 @@ respaldos.
 | Base de datos          | PostgreSQL con RLS, funciones, disparadores y auditoría encadenada                      | Supabase                                     |
 | Autenticación          | Contraseña, código de dos pasos (TOTP), invitaciones y recuperación por correo          | Supabase Auth                                |
 | Archivos               | Depósitos privados `soportes`, `respaldos`, `archivo` y `plantillas`                    | Supabase Storage                             |
-| Funciones del servidor | 3 Edge Functions (Deno) en producción: `respaldo`, `gestion-cuentas`, `resumen-semanal` | Supabase                                     |
-| Tareas programadas     | `pg_cron` + `pg_net` (copia diaria) y GitHub Actions (mantener activo, copia externa)   | Supabase y GitHub                            |
+| Funciones del servidor | 4 Edge Functions (Deno) en producción: `respaldo`, `gestion-cuentas`, `resumen-semanal`, `avisos-requerimientos` | Supabase                                     |
+| Tareas programadas     | `pg_cron` + `pg_net` (copia diaria y aviso de vencimiento) y GitHub Actions (mantener activo, copia externa) | Supabase y GitHub                            |
 | Backend                | FastAPI en contenedor                                                                   | Render (real y de ensayos); imagen en `ghcr.io` |
 
 La 3.0 no depende del backend para funcionar: los grupos encendidos (hoy lectura y requerimientos) pasan por el servidor
@@ -79,6 +79,7 @@ Los crea el propio `00`, privados y con sus 13 políticas: `soportes` (PDF, 10 M
 | `respaldo`        | Apagada (valida por su cuenta)           | `RESUMEN_CLAVE`, `RESPALDO_CLAVE` (opcional: cifra la copia) |
 | `gestion-cuentas` | Apagada (valida la sesión por su cuenta) | `SITIO_URL`                                                  |
 | `resumen-semanal` | Apagada                                  | `RESUMEN_CLAVE`, `SMTP_USER`, `SMTP_PASS`, `SITIO_URL`       |
+| `avisos-requerimientos` | Apagada (valida la clave o la sesión por su cuenta) | `RESUMEN_CLAVE`, `SMTP_USER`, `SMTP_PASS`, `SITIO_URL` |
 
 Se despliegan con la CLI de Supabase o pegando el código en el panel. `gestion-cuentas` y `respaldo` tienen dos archivos:
 para pegarlas se genera uno solo con `node scripts/funcion-para-pegar.mjs <función>`.
@@ -87,7 +88,8 @@ para pegarlas se genera uno solo con `node scripts/funcion-para-pegar.mjs <funci
 
 Crear en Vault `ce_proyecto_url` y `ce_resumen_clave`; ejecutar `supabase/21_programar_tareas_boveda.sql` (copia diaria
 activa y resumen semanal desactivado; si falta un secreto, se detiene sin cambiar nada). Comprobar con «Crear copia ahora»
-en Configuración.
+en Configuración. El aviso de vencimiento de requerimientos se programa aparte con `supabase/67_programar_avisos_requerimientos.sql`
+(lunes a viernes, 8:00 a. m.; la tarea nace apagada) y se enciende en Configuración, con `SMTP_USER` y `SMTP_PASS` ya creados.
 
 ### 3.7 Construir y publicar la interfaz
 

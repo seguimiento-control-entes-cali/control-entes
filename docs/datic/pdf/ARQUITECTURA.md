@@ -1,6 +1,6 @@
 # Arquitectura · Control de Entes
 
-Expediente técnico para DATIC · Estado al 28 de diciembre de 2026. Describe la aplicación tal como está en el repositorio.
+Expediente técnico para DATIC · Estado al 29 de diciembre de 2026. Describe la aplicación tal como está en el repositorio.
 
 ## 1. Vista general
 
@@ -72,7 +72,9 @@ flowchart TB
 Lectura del diagrama: las líneas continuas son lo que funciona hoy; la punteada, los grupos del backend que faltan por
 encender. Mientras un grupo está apagado, o si el servidor falla, la 3.0 va directo a Supabase. Las
 Edge Functions usan la llave de servicio desde variables de entorno (nunca en el código). La copia externa cifrada corre
-los lunes 7:00 a. m. y la consulta «mantener activo» a las 8:00 a. m. y 8:00 p. m. de Colombia.
+los lunes 7:00 a. m. y la consulta «mantener activo» a las 8:00 a. m. y 8:00 p. m. de Colombia. El aviso de vencimiento
+de requerimientos (función `avisos-requerimientos`, llamada por `pg_cron` de lunes a viernes a las 8:00 a. m.) sale por
+correo desde la cuenta institucional; hoy solo al enlace de Control Interno, con las dependencias apagadas.
 
 ## 2. Tecnologías y versiones exactas
 
@@ -83,7 +85,7 @@ Versiones leídas de los archivos de dependencias bloqueados (`package-lock.json
 | Pieza                               | Versión                          | Uso                                                               |
 | ----------------------------------- | -------------------------------- | ----------------------------------------------------------------- |
 | TypeScript (modo estricto) · React  | 5.8.3 · 18.3.1                   | Lenguaje y biblioteca de interfaz                                 |
-| Vite · React Router (`HashRouter`)  | 6.4.5 · 7.18.5                   | Construcción; rutas con `#` que funcionan en sitio estático       |
+| Vite · React Router (`HashRouter`)  | 6.4.6 · 7.18.5                   | Construcción; rutas con `#` que funcionan en sitio estático       |
 | TanStack Query                      | 5.80.7                           | Caché de consultas                                                |
 | `@supabase/supabase-js`             | 2.118.0                          | Único cliente de Supabase, solo en `frontend/src/datos/supabase/` |
 | `vite-plugin-pwa`                   | 2.0.0                            | App instalable que abre sin conexión                              |
@@ -107,11 +109,11 @@ Versiones leídas de los archivos de dependencias bloqueados (`package-lock.json
 | Pieza                                           | Versión                                                                        | Uso                                                      |
 | ----------------------------------------------- | ------------------------------------------------------------------------------ | -------------------------------------------------------- |
 | Python                                          | 3.12 (imagen `python:3.12.16-slim` fijada por huella)                          | Lenguaje                                                 |
-| FastAPI · Starlette · Pydantic · uvicorn        | 0.165.0 · 1.10.0 · 2.14.4 · 0.55.0                                             | API y servidor ASGI                                      |
+| FastAPI · Starlette · Pydantic · uvicorn        | 0.168.0 · 1.10.0 · 2.14.4 · 0.55.0                                             | API y servidor ASGI                                      |
 | asyncpg                                         | 0.32.0                                                                         | SQL explícito y parametrizado, sin ORM                   |
 | PyJWT con `cryptography`                        | 2.15.1 · 51.0.1                                                                | Verifica la firma del token con las claves públicas JWKS |
 | uv | 0.13.17 | Gestor de paquetes                                       |
-| ruff · mypy (estricto) · import-linter · pytest | 0.17.6 · 2.4.1 · 2.17 · 9.2.0                                                  | Calidad y capas                                          |
+| ruff · mypy (estricto) · import-linter · pytest | 0.17.7 · 2.4.1 · 2.17 · 9.2.0                                                  | Calidad y capas                                          |
 | Contenedor                                      | Docker multietapa, usuario sin privilegios `ce`, puerto 8000, chequeo `/salud` | —                                                        |
 
 ### 2.4 Integración continua y tareas (GitHub Actions)
@@ -127,6 +129,9 @@ Versiones leídas de los archivos de dependencias bloqueados (`package-lock.json
 | `secretos.yml` · `vulnerabilidades.yml` | Cada solicitud de cambios, cada envío a `main` y cada lunes | gitleaks; `npm audit`, `pip-audit` y Trivy |
 | `backend-paridad.yml` | Cuando cambia el backend, la base o la capa de datos | Compara los dos caminos de la 3.0 (directo y por el backend) |
 | `backend-prueba-real.yml` · `backend-carga.yml` | A pedido | Prueba contra la base de prueba; prueba de carga |
+| `e2e-app-real.yml` · `e2e-app-real-local.yml` | A pedido | Robot que recorre la 3.0 real con cuentas ficticias, contra la base de prueba o contra una Supabase encendida dentro de GitHub Actions |
+| `ensayo-recuperacion.yml` · `paquete-entrega.yml` | A pedido | Ensayo de recuperación en otro servidor con datos ficticios; paquete de entrega para DATIC |
+| `render-al-dia.yml` | Todos los días, 7:00 a. m. | Avisa si el servidor de Render quedó atrás del último `main` en verde |
 
 Comprobaciones obligatorias para unir a `main`: `pruebas`, `frontend (America/Bogota)`, `frontend (UTC)` y `backend-puerta`.
 
@@ -136,7 +141,7 @@ Comprobaciones obligatorias para unir a `main`: `pruebas`, `frontend (America/Bo
 control-entes/
 ├── frontend/            interfaz 3.0 (React + TypeScript)
 ├── backend/             backend FastAPI (conectado a la 3.0 por grupos)
-├── supabase/            61 scripts 01-64, instalador 00, consultas, Edge Functions, huella del esquema
+├── supabase/            66 scripts 01-69, instalador 00, consultas, Edge Functions, huella del esquema
 ├── scripts/             construcción, publicación, instalador, copias y restauración
 ├── tests/               pruebas de la base (PGlite) y de las reglas
 ├── vendor/              librerías, íconos y fuentes servidos sin internet
