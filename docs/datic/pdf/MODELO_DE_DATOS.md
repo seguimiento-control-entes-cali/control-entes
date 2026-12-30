@@ -1,16 +1,16 @@
 # Modelo de datos · Control de Entes
 
-Expediente técnico para DATIC · Estado al 28 de diciembre de 2026. Describe la base de datos tal como la dejan los scripts
+Expediente técnico para DATIC · Estado al 29 de diciembre de 2026. Describe la base de datos tal como la dejan los scripts
 del repositorio (`supabase/`). La versión detallada (tabla por tabla, columna por columna, con el script de origen de cada
 objeto) está en `docs/datic/MODELO_DE_DATOS.md` del repositorio.
 
 ## 1. De dónde sale cada dato de este documento
 
 - **Fuente de verdad: los scripts numerados de `supabase/`.** Cada cambio de la base es un script nuevo, numerado,
-  idempotente y con verificación al final. Existen **61 scripts**, del `01` al `64`, sin el `11` (datos reales), el `35`
-  (reservado) ni el `59` (se cerró sin unir, `supabase/README.md:5`). El `42` (cifrado del celular) está construido y probado; se instala cuando exista su clave en Vault.
+  idempotente y con verificación al final. Existen **66 scripts**, del `01` al `69`, sin el `11` (datos reales), el `35`
+  (reservado) ni el `59` (se cerró sin unir, `supabase/README.md:5`). El `42` (cifrado del celular) necesita su clave en Vault; está instalado en prueba y en producción.
 - **`supabase/00_instalar_todo.sql` es la unión generada** de esos scripts en una sola transacción (no se edita a mano). No
-  contiene el 11, el 15 (ya no hace nada) ni el 21, 25 y 38 (programan tareas con `pg_cron`), ni el 42 (necesita su clave), ni el 57 (completa datos de una base en uso).
+  contiene el 11, el 15 (ya no hace nada) ni el 21, 25, 38 y 67 (programan tareas con `pg_cron`), ni el 42 (necesita su clave), ni el 57 (completa datos de una base en uso).
 - **Huella del esquema** (`supabase/huella_esquema.json`): `npm run bd:huella` instala el `00` en un PostgreSQL en memoria
   (PGlite) y lista cada tabla, columna, índice, función, disparador y política del esquema `public`. La integración continua
   falla si la huella no coincide con los scripts. La misma consulta, de solo lectura, se puede correr en producción para
@@ -20,17 +20,17 @@ objeto) está en `docs/datic/MODELO_DE_DATOS.md` del repositorio.
 
 | Objeto                                  | Cantidad | Nota                                                                    |
 | --------------------------------------- | -------- | ----------------------------------------------------------------------- |
-| Tablas                                  | **29**   | Todas con RLS activo (producción: 28, sin `pm_avisos`, a propósito)     |
-| Columnas                                | 362      |                                                                         |
-| Restricciones (PK, FK, únicas, `check`) | 131      | 29 llaves primarias y 33 llaves foráneas                                |
-| Índices                                 | 84       | Incluye los de llaves primarias y restricciones únicas                  |
+| Tablas                                  | **30**   | Todas con RLS activo (producción: 29, sin `pm_avisos`, a propósito)     |
+| Columnas                                | 375      |                                                                         |
+| Restricciones (PK, FK, únicas, `check`) | 138      | 30 llaves primarias y 35 llaves foráneas                                |
+| Índices                                 | 89       | Incluye los de llaves primarias y restricciones únicas                  |
 | Vistas                                  | 3        | Las 3 con `security_invoker = true` (respetan el RLS de quien consulta) |
 | Funciones                               | 70       | 41 con `security definer`, todas ellas con `search_path` fijo           |
-| Disparadores (`triggers`)               | 58       | Más 1 sobre `auth.users` (`on_auth_user_created`), fuera de `public`    |
-| Políticas RLS                           | 63       | Más 13 políticas sobre `storage.objects` (archivos)                     |
-| Permisos sobre tablas / sobre funciones | 72 / 87  | Detalle en la huella                                                    |
+| Disparadores (`triggers`)               | 59       | Más 1 sobre `auth.users` (`on_auth_user_created`), fuera de `public`    |
+| Políticas RLS                           | 64       | Más 13 políticas sobre `storage.objects` (archivos)                     |
+| Permisos sobre tablas / sobre funciones | 73 / 87  | Detalle en la huella                                                    |
 
-### 2.1 Qué agregan los scripts 43 y 45 a 64
+### 2.1 Qué agregan los scripts 43 y 45 a 69
 
 | Script                              | Qué agrega                                                                                                                                       |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -54,6 +54,11 @@ objeto) está en `docs/datic/MODELO_DE_DATOS.md` del repositorio.
 | 62 · corregir un requerimiento      | Solo el Super administrador corrige un requerimiento registrado en la app (radicado, ente, dependencia, asunto y fechas de recibo y vencimiento), con motivo obligatorio; columnas `correccion_motivo`, `corregido_por`, `corregido_por_email`, `corregido_at` en `requerimientos`. No toca el cierre. |
 | 63 · reabrir un requerimiento       | Solo el Super administrador reabre un requerimiento cerrado por error, con motivo obligatorio; columnas `reapertura_motivo`, `reabierto_por`, `reabierto_por_email`, `reabierto_at` en `requerimientos`. |
 | 64 · siembra sin repetir            | La siembra desde el histórico no crea otra vez un radicado que ya se registró a mano en la app. |
+| 65 · motivos con texto real         | Un motivo de cierre, eliminación, corrección o reapertura hecho solo de espacios, tabuladores o saltos de línea se rechaza. |
+| 66 · avisos de requerimientos       | Tabla nueva **`req_avisos`** (cada aviso de vencimiento enviado, único por requerimiento, tipo y fecha límite, para no repetirlo) y columnas de Configuración para encender el aviso y fijar el correo de copia a Control Interno; todo apagado por defecto. La copia de seguridad incluye `req_avisos`. |
+| 67 · programar los avisos           | Tarea de `pg_cron` de lunes a viernes a las 8:00 a. m. de Colombia que llama a la función `avisos-requerimientos`; se crea apagada y va fuera del instalador. |
+| 68 · avisos solo a Control Interno  | Interruptor `avisos_req_a_dependencias`, apagado por defecto: mientras esté apagado, solo sale la copia al enlace de Control Interno. |
+| 69 · vencidos en la copia           | La copia a Control Interno trae también los requerimientos vencidos sin respuesta, cada uno una sola vez por fecha límite (tipo `copia_ci_vencido`). |
 
 ## 3. Convenciones del modelo
 
@@ -61,7 +66,7 @@ objeto) está en `docs/datic/MODELO_DE_DATOS.md` del repositorio.
   con `uuid` (`gen_random_uuid()`); `config` es una sola fila.
 - **Quién y cuándo:** las columnas de autor toman `auth.uid()` por defecto: el servidor pone el usuario, no la app.
 - **Fechas de Colombia:** `hoy_colombia()` y `fecha_colombia()` reemplazan `current_date` (que usa la zona UTC del servidor).
-- **Auditoría:** 25 de los 58 disparadores escriben en `audit_log` con una cadena SHA-256.
+- **Auditoría:** 26 de los 59 disparadores escriben en `audit_log` con una cadena SHA-256.
 - **Reglas del negocio dentro de la base:** además de `check` y llaves, «guardas» (disparadores `*_guard`) deciden qué puede
   cambiar cada rol, y funciones RPC `security definer` hacen las operaciones con varias reglas (cerrar, corregir y reabrir
   un requerimiento, reportar y revisar avances, resolver prórrogas, cargar el plan firmado).
@@ -73,8 +78,8 @@ objeto) está en `docs/datic/MODELO_DE_DATOS.md` del repositorio.
 
 ## 4. Modelo relacional (diagrama de clases UML)
 
-Diagrama de clases UML 2.5 generado desde la huella del esquema (`supabase/huella_esquema.json`): 27 tablas y
-las **33 llaves foráneas**, en una sola página. Las tablas 28 y 29, `descargas` y `pm_motivos`, no tienen llaves foráneas y
+Diagrama de clases UML 2.5 generado desde la huella del esquema (`supabase/huella_esquema.json`): 28 tablas y
+las **35 llaves foráneas**, en una sola página. Las tablas `descargas` y `pm_motivos` no tienen llaves foráneas y
 no se dibujan. Cada clase muestra su llave primaria (PK), sus llaves foráneas (FK) y
 cuántas columnas más tiene; la etiqueta de cada asociación es la columna FK.
 
@@ -222,7 +227,13 @@ classDiagram
   }
   class config {
     +integer id PK
-    ...13 columnas más
+    ...18 columnas más
+  }
+  class req_avisos {
+    +bigint id PK
+    +uuid requerimiento_id FK
+    +bigint dependencia_id FK
+    ...5 columnas más
   }
   class tema_manual {
     +text row_key PK
@@ -261,6 +272,8 @@ classDiagram
   auth_users "1" *-- "*" profiles : id
   dependencias "1" <-- "*" requerimientos : dependencia_id
   entes "1" <-- "*" requerimientos : ente_id
+  requerimientos "1" *-- "*" req_avisos : requerimiento_id
+  dependencias "1" <-- "*" req_avisos : dependencia_id
 ```
 
 #### El mismo diagrama, ampliado en cuatro hojas
@@ -407,7 +420,13 @@ classDiagram
   }
   class config {
     +integer id PK
-    ...13 columnas más
+    ...18 columnas más
+  }
+  class req_avisos {
+    +bigint id PK
+    +uuid requerimiento_id FK
+    +bigint dependencia_id FK
+    ...5 columnas más
   }
   class tema_manual {
     +text row_key PK
@@ -446,9 +465,11 @@ classDiagram
   auth_users "1" *-- "*" profiles : id
   dependencias "1" <-- "*" requerimientos : dependencia_id
   entes "1" <-- "*" requerimientos : ente_id
+  requerimientos "1" *-- "*" req_avisos : requerimiento_id
+  dependencias "1" <-- "*" req_avisos : dependencia_id
 ```
 
-## 5. Las 29 tablas
+## 5. Las 30 tablas
 
 | Tabla                      | Para qué sirve                                                                                                             |
 | -------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
@@ -481,12 +502,13 @@ classDiagram
 | `archivo_documentos`       | Memoria documental de los planes (informe final, plan firmado, formatos, oficios) con huella SHA-256 y papelera.           |
 | `descargas`                | Registro de descargas de archivos: depósito, ruta, usuario y fecha, que pone la base.                                      |
 | `pm_motivos`               | Motivo de cada eliminación de un plan, hallazgo o acción, con quién y cuándo; solo la escribe la base (script 60).        |
+| `req_avisos`               | Avisos de vencimiento de requerimientos ya enviados (a la dependencia o en copia a Control Interno), para no repetirlos; la escribe la función `avisos-requerimientos` y la leen el Super administrador y Control Interno (scripts 66 y 69). |
 
 ## 6. Disparadores (triggers), por tipo
 
 | Tipo                          | Cantidad | Qué hacen                                                                                       |
 | ----------------------------- | -------- | ----------------------------------------------------------------------------------------------- |
-| Auditoría                     | 25       | Después de insertar, cambiar o borrar, agregan un eslabón a `audit_log`.                        |
+| Auditoría                     | 26       | Después de insertar, cambiar o borrar, agregan un eslabón a `audit_log`.                        |
 | Inmutabilidad de la auditoría | 2        | Impiden `UPDATE`, `DELETE` y `TRUNCATE` sobre `audit_log`.                                      |
 | Guardas de reglas por rol     | 10       | Antes de escribir, rechazan lo que el rol no puede hacer (planes, hallazgos, acciones, cierre, prórrogas, activación de cuentas). |
 | Borrado protegido             | 3        | No se borra un plan, hallazgo o acción con avances reportados.                                  |
