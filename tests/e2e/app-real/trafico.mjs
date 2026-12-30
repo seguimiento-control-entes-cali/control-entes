@@ -71,6 +71,8 @@ const POR_FUNCION = {
   escalar_requerimiento: 'requerimientos',
   corregir_requerimiento: 'requerimientos', // «Corregir» del Super administrador (script 62)
   reabrir_requerimiento: 'requerimientos', // «Reabrir» del Super administrador (script 63)
+  revisar_cierre_orfeo: 'requerimientos', // «Cerrar con ORFEO»: vista previa (script 70)
+  cerrar_con_orfeo: 'requerimientos', // «Cerrar con ORFEO»: cierre sin PDF (script 70)
   registrar_descarga: 'planes',
   'gestion-cuentas': 'cuentas'
 };

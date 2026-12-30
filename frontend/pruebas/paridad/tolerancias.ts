@@ -369,5 +369,7 @@ export const SOLO_RECHAZOS: readonly RegExp[] = [
   // Corregir sin motivo: nadie puede (62_corregir_requerimiento.sql y validar_correccion del backend)
   /^requerimientos\.corregir: sin motivo /,
   // Reabrir sin motivo: nadie puede (63_reabrir_requerimiento.sql y validar_motivo_reapertura del backend)
-  /^requerimientos\.reabrir: sin motivo /
+  /^requerimientos\.reabrir: sin motivo /,
+  // Cerrar con ORFEO sin motivo: nadie puede (70_cerrar_con_radicado_orfeo.sql y validar_motivo_cierre_orfeo del backend)
+  /^requerimientos\.cerrarConOrfeo: sin motivo /
 ];
