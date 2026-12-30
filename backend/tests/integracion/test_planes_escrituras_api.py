@@ -18,6 +18,7 @@ import json
 import secrets
 from collections.abc import AsyncIterator, Iterator
 from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -962,6 +963,65 @@ async def test_version_de_lo_que_no_existe_o_no_se_ve_es_404_y_mal_escrita_422(e
     _error(r, 404, MENSAJE_NO_EXISTE)
     r = await e.cliente.put(f"{API}/acciones/{AE}", params={"version": "ayer"}, json={"obs_ci": "x"}, headers=e.h("ci"))
     assert r.status_code == 422, r.text
+
+
+async def test_version_vigente_sin_permiso_de_escritura_es_403_y_no_409(e: Entorno) -> None:
+    # Validador del PR #286: la dependencia VE la acción validada (AV) con su versión vigente, pero pm_acc_upd
+    # (28:250-256) no la deja cambiarla: 403 con el texto de siempre, NO el aviso de «otra persona» (la 3.0 directa a
+    # Supabase hace lo mismo: con la versión igual cae en exigirFila, 'sin_permiso').
+    antes = await e.fila("pm_acciones", AV)
+    version = await _version(e, "pm_acciones", AV)
+    r = await e.cliente.put(
+        f"{API}/acciones/{AV}",
+        params={"version": version},
+        json={"accion": "Otra acción ficticia"},
+        headers=e.h("secA"),
+    )
+    _error(r, 403, MENSAJE_SIN_PERMISO)
+    assert await e.fila("pm_acciones", AV) == antes
+
+
+async def test_la_version_que_entrega_el_backend_no_da_falso_409_ni_en_otra_zona(e: Entorno) -> None:
+    # Validador del PR #286: la 3.0 manda la versión que LEYÓ (GET /planes/datos: texto de PostgREST, sin ceros a la
+    # derecha en los microsegundos, shared/fechas.py). Con ese texto, y con la misma hora escrita en la zona de
+    # Colombia, guarda (200); un microsegundo de diferencia ya es otra versión (409).
+    r = await e.cliente.post(f"{API}", json=_plan(ejercicio="PRUEBA · versión leída"), headers=e.h("admin"))
+    assert r.status_code == 201, r.text
+    plan = r.json()["id"]
+    # Microsegundos con ceros a la derecha (…120000): el caso en que el texto de la API y el de Python difieren
+    con = await asyncpg.connect(e.base.url_admin)
+    try:  # sin disparadores, solo para fijar la marca (el de updated_at la pondría en now())
+        await con.execute("alter table public.pm_planes disable trigger user")
+        await con.execute("update public.pm_planes set updated_at = '2026-12-20 15:30:12.12+00' where id = $1", plan)
+        await con.execute("alter table public.pm_planes enable trigger user")
+    finally:
+        await con.close()
+    leidos = await e.cliente.get(f"{API}/datos", headers=e.h("admin"))
+    assert leidos.status_code == 200, leidos.text
+    leida = next(p["updated_at"] for p in leidos.json()["planes"] if p["id"] == plan)
+    assert leida == "2026-12-20T15:30:12.12+00:00"
+    un_micro_antes = (datetime.fromisoformat(leida) - timedelta(microseconds=1)).isoformat()
+    r = await e.cliente.put(
+        f"{API}/{plan}", params={"version": un_micro_antes}, json={"observaciones": "x"}, headers=e.h("admin")
+    )
+    _error(r, 409, MENSAJE_CONFLICTO)
+    # El texto recortado de la API («.12+00:00») es la misma versión: guarda
+    r = await e.cliente.put(
+        f"{API}/{plan}", params={"version": leida}, json={"observaciones": "API"}, headers=e.h("ci")
+    )
+    assert r.status_code == 200, r.text
+    # La misma hora escrita en la zona de Colombia también es la misma versión
+    planes = (await e.cliente.get(f"{API}/datos", headers=e.h("admin"))).json()["planes"]
+    leida = next(p["updated_at"] for p in planes if p["id"] == plan)
+    en_colombia = datetime.fromisoformat(leida).astimezone(timezone(timedelta(hours=-5))).isoformat()
+    assert en_colombia.endswith("-05:00")
+    r = await e.cliente.put(
+        f"{API}/{plan}", params={"version": en_colombia}, json={"observaciones": "Colombia"}, headers=e.h("admin")
+    )
+    assert r.status_code == 200, r.text
+    fila = await e.fila("pm_planes", plan)
+    assert fila is not None
+    assert fila["observaciones"] == "Colombia"
 
 
 # --- script 60: un plan que se crea ya «Cerrado» (la 3.0 manda el motivo también al crear) ------------------------
