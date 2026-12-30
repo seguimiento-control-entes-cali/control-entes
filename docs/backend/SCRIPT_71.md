@@ -7,8 +7,8 @@ Archivos (md5 al abrir el PR):
 
 | Archivo | md5 |
 |---|---|
-| `supabase/71_conectar_con_orfeo.sql` | `355152b4b93eb22dc23bb5b8d8ee82cb` |
-| `supabase/consultas/lectura_previa_71.sql` | `fc882bfdf223ecaaea90271e7f912a0c` |
+| `supabase/71_conectar_con_orfeo.sql` | `6967fe7ce585a2eb4013191d1998c3ed` |
+| `supabase/consultas/lectura_previa_71.sql` | `bba7753b7b420946fdc795f7523e4d66` |
 | `supabase/consultas/deshacer_71.sql` | `adc72b9e52f66fc129e194733892246a` |
 
 Estado: **sin ejecutar** en `control-entes-prueba` y en producción.
