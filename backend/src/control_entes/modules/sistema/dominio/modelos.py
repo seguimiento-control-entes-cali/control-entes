@@ -283,6 +283,15 @@ class VistaPreviaAvisosRequerimientos:
     # existe en la base. None = la función desplegada es anterior al 68 y no lo dice.
     a_dependencias: bool | None = None
     columna_68: bool | None = None
+    # Scripts 69 y 72 (resumen cada 5 días a Control Interno, Erika 30-dic-2026): lo que llevaría el resumen (vencidos y
+    # ya respondidos), si hoy toca, cuándo es el próximo, cuál fue el último y si la columna del 72 existe. None = la
+    # función desplegada no lo dice.
+    copia_ci_vencidos: int | None = None
+    copia_ci_respondidos: int | None = None
+    dia_resumen: bool | None = None
+    proximo_resumen: str | None = None
+    ultimo_resumen: str | None = None
+    columna_72: bool | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -383,6 +392,8 @@ def vista_previa_requerimientos_de(datos: dict[str, Any]) -> VistaPreviaAvisosRe
             return None
         dependencias.append(DependenciaAvisoRequerimientos(nombre, previo, vencido, correo))
     a_dependencias, columna_68 = datos.get("a_dependencias"), datos.get("columna_68")
+    dia_resumen, columna_72 = datos.get("dia_resumen"), datos.get("columna_72")
+    proximo, ultimo = datos.get("proximo_resumen"), datos.get("ultimo_resumen")
     return VistaPreviaAvisosRequerimientos(
         hoy,
         dia_habil,
@@ -394,6 +405,12 @@ def vista_previa_requerimientos_de(datos: dict[str, Any]) -> VistaPreviaAvisosRe
         dependencias,
         a_dependencias if isinstance(a_dependencias, bool) else None,
         columna_68 if isinstance(columna_68, bool) else None,
+        _entero(datos.get("copia_ci_vencidos")),
+        _entero(datos.get("copia_ci_respondidos")),
+        dia_resumen if isinstance(dia_resumen, bool) else None,
+        proximo if isinstance(proximo, str) else None,
+        ultimo if isinstance(ultimo, str) else None,
+        columna_72 if isinstance(columna_72, bool) else None,
     )
 
 

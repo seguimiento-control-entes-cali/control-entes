@@ -17,6 +17,7 @@ import {
   textoAvisosGuardado,
   textoAvisosRequerimientosGuardado,
   textoDestinoAvisoRequerimientos,
+  textoResumenCincoDias,
   textoResumenGuardado,
   tieneAvisos,
   tieneAvisosADependencias,
@@ -394,9 +395,10 @@ function AvisoRequerimientos({ c, demo }: { c: ConfiguracionGeneral; demo: boole
         De lunes a viernes a las 8:00 a. m. (los festivos no) se avisa a cada secretario o director, con copia
         al Super administrador, de los requerimientos abiertos que vencen en los próximos 2 días hábiles y de
         los que se vencieron sin respuesta (solo los de los últimos 7 días). El enlace de Control Interno
-        recibe aparte una copia de los que vencen dentro de exactamente 2 días hábiles y de los vencidos sin
-        respuesta del mes, con su dependencia y los días que lleva vencido cada uno. Nunca se avisa dos veces
-        lo mismo. {textoDestinoAvisoRequerimientos(con68 && !!c.avisos_req_a_dependencias)}
+        recibe aparte, el día que toca, los que vencen dentro de exactamente 2 días hábiles y, cada 5 días, un
+        resumen con los vencidos del mes que siguen sin respuesta (con su dependencia y los días que lleva
+        vencido cada uno) y los que se respondieron desde el resumen anterior; si coinciden, va todo en un
+        solo correo. {textoDestinoAvisoRequerimientos(con68 && !!c.avisos_req_a_dependencias)}
       </div>
       {!demo && !tieneAvisosRequerimientos(c) ? (
         <div className="pm-note y">
@@ -441,8 +443,8 @@ function AvisoRequerimientos({ c, demo }: { c: ConfiguracionGeneral; demo: boole
               onChange={e => setCopia(e.target.value)}
             />
             <div className="hint">
-              Solo correos @cali.gov.co. Recibe la copia de lo que vence en 2 días hábiles. Vacío: no se envía
-              copia.
+              Solo correos @cali.gov.co. Recibe la copia de lo que vence en 2 días hábiles y el resumen de
+              cada 5 días. Vacío: no se envía copia.
             </div>
           </div>
           {c.avisos_req_ultimo && (
@@ -523,6 +525,11 @@ function AvisoRequerimientos({ c, demo }: { c: ConfiguracionGeneral; demo: boole
               ? ` ${previa.sin_dependencia} requerimiento(s) sin dependencia asignada no se avisan a ninguna dependencia.`
               : ''}
           </div>
+          {previa.copia_ci && textoResumenCincoDias(previa) && (
+            <div className="hint" id="cfAvReqResumen" style={{ marginTop: 6 }}>
+              {textoResumenCincoDias(previa)}
+            </div>
+          )}
         </Modal>
       )}
     </div>

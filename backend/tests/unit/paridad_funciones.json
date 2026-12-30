@@ -195,6 +195,48 @@
       }
     },
     {
+      "nombre": "avisos_requerimientos_vista_previa_72",
+      "peticion": {
+        "metodo": "POST",
+        "url": "https://abcdefghijklmnopqrst.supabase.co/functions/v1/avisos-requerimientos",
+        "cabeceras": {
+          "apikey": "sb_publishable_ABCDEFGHIJ_1234",
+          "authorization": "Bearer eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiJmaWN0aWNpbyIsImFhbCI6ImFhbDIifQ.firma-ficticia",
+          "content-type": "application/json",
+          "x-client-info": "supabase-js/2.118.0"
+        },
+        "cuerpo": "{\"vista_previa\":true}"
+      },
+      "respuesta": {
+        "estado": 200,
+        "cuerpo": "{\"ok\":true,\"vista_previa\":true,\"hoy\":\"2026-12-31\",\"dia_habil\":true,\"activo\":true,\"copia_ci\":\"enlace.ficticio@cali.gov.co\",\"copia_ci_requerimientos\":1,\"copia_ci_vencidos\":8,\"copia_ci_respondidos\":2,\"administradores\":[\"admin.ficticio@cali.gov.co\"],\"dependencias\":[],\"sin_dependencia\":0,\"a_dependencias\":false,\"columna_68\":true,\"dia_resumen\":false,\"proximo_resumen\":\"2027-01-04\",\"ultimo_resumen\":\"2026-12-30\",\"columna_72\":true}"
+      },
+      "resultado_3_0": {
+        "ok": {
+          "ok": true,
+          "vista_previa": true,
+          "hoy": "2026-12-31",
+          "dia_habil": true,
+          "activo": true,
+          "copia_ci": "enlace.ficticio@cali.gov.co",
+          "copia_ci_requerimientos": 1,
+          "copia_ci_vencidos": 8,
+          "copia_ci_respondidos": 2,
+          "administradores": [
+            "admin.ficticio@cali.gov.co"
+          ],
+          "dependencias": [],
+          "sin_dependencia": 0,
+          "a_dependencias": false,
+          "columna_68": true,
+          "dia_resumen": false,
+          "proximo_resumen": "2027-01-04",
+          "ultimo_resumen": "2026-12-30",
+          "columna_72": true
+        }
+      }
+    },
+    {
       "nombre": "respaldo_ok",
       "peticion": {
         "metodo": "POST",

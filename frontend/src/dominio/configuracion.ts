@@ -166,4 +166,35 @@ export interface VistaPreviaAvisosRequerimientos {
   a_dependencias?: boolean;
   /** Script 68: si la columna existe en la base (false = falta ejecutar el 68: el aviso va solo a Control Interno). */
   columna_68?: boolean;
+  /** Scripts 69 y 72: vencidos sin respuesta y ya respondidos que llevaría el resumen de cada 5 días a Control Interno. */
+  copia_ci_vencidos?: number;
+  copia_ci_respondidos?: number;
+  /** Script 72: si hoy sale el resumen de cada 5 días, cuándo sale el próximo (AAAA-MM-DD) y cuándo salió el último ('' = nunca). */
+  dia_resumen?: boolean;
+  proximo_resumen?: string;
+  ultimo_resumen?: string;
+  /** Script 72: si la columna existe en la base (false = falta ejecutar el 72: no sale el resumen, solo lo de 2 días hábiles). */
+  columna_72?: boolean;
+}
+
+/** 2026-01-04 → 4/01/2026 (fecha de la vista previa del resumen) */
+const fechaCorta = (s: string) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
+  return m ? `${Number(m[3])}/${m[2]}/${m[1]}` : s;
+};
+/**
+ * Script 72 (resumen cada 5 días a Control Interno; decisión de Erika del 30-dic-2026): texto de la vista previa que dice
+ * si hoy sale el resumen y cuándo sale el próximo. null si la función desplegada no lo dice (anterior al 72).
+ */
+export function textoResumenCincoDias(v: VistaPreviaAvisosRequerimientos): string | null {
+  if (v.columna_72 === false)
+    return 'Falta instalar el resumen de cada 5 días (script 72): hoy solo saldría lo que vence en 2 días hábiles.';
+  if (v.dia_resumen === undefined || !v.proximo_resumen) return null;
+  const que = `${v.copia_ci_vencidos ?? 0} vencidos sin respuesta y ${v.copia_ci_respondidos ?? 0} ya respondidos`;
+  const ultimo = v.ultimo_resumen
+    ? ` El último salió el ${fechaCorta(v.ultimo_resumen)}.`
+    : ' Todavía no ha salido ninguno.';
+  return v.dia_resumen
+    ? `Hoy sale el resumen de cada 5 días a Control Interno (${que}).${ultimo}`
+    : `Hoy no sale el resumen de cada 5 días. El próximo sale el ${fechaCorta(v.proximo_resumen)} (hoy llevaría ${que}).${ultimo}`;
 }

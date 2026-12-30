@@ -168,7 +168,17 @@ def _como_3_0(nombre_caso: str, valor: Any) -> Any:
     if nombre_caso.startswith("avisos_requerimientos_vista_previa"):
         del_68 = {
             k: x
-            for k, x in (("a_dependencias", valor.a_dependencias), ("columna_68", valor.columna_68))
+            for k, x in (
+                ("a_dependencias", valor.a_dependencias),
+                ("columna_68", valor.columna_68),
+                # Scripts 69 y 72 (resumen cada 5 días a Control Interno)
+                ("copia_ci_vencidos", valor.copia_ci_vencidos),
+                ("copia_ci_respondidos", valor.copia_ci_respondidos),
+                ("dia_resumen", valor.dia_resumen),
+                ("proximo_resumen", valor.proximo_resumen),
+                ("ultimo_resumen", valor.ultimo_resumen),
+                ("columna_72", valor.columna_72),
+            )
             if x is not None
         }
         return {

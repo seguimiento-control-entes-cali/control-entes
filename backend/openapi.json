@@ -7139,6 +7139,17 @@
             ],
             "title": "Columna 68"
           },
+          "columna_72": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Columna 72"
+          },
           "copia_ci": {
             "title": "Copia Ci",
             "type": "string"
@@ -7146,6 +7157,28 @@
           "copia_ci_requerimientos": {
             "title": "Copia Ci Requerimientos",
             "type": "integer"
+          },
+          "copia_ci_respondidos": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Copia Ci Respondidos"
+          },
+          "copia_ci_vencidos": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Copia Ci Vencidos"
           },
           "dependencias": {
             "items": {
@@ -7158,13 +7191,46 @@
             "title": "Dia Habil",
             "type": "boolean"
           },
+          "dia_resumen": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dia Resumen"
+          },
           "hoy": {
             "title": "Hoy",
             "type": "string"
           },
+          "proximo_resumen": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proximo Resumen"
+          },
           "sin_dependencia": {
             "title": "Sin Dependencia",
             "type": "integer"
+          },
+          "ultimo_resumen": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ultimo Resumen"
           }
         },
         "required": [

@@ -140,6 +140,31 @@ const CASOS = [
     })
   },
   {
+    // Scripts 69 y 72 (resumen cada 5 días a Control Interno, Erika 30-dic-2026): lo que llevaría el resumen y cuándo sale
+    nombre: 'avisos_requerimientos_vista_previa_72',
+    llamada: d => d.sistema.vistaPreviaAvisosRequerimientos(),
+    respuesta: json(200, {
+      ok: true,
+      vista_previa: true,
+      hoy: '2026-12-31',
+      dia_habil: true,
+      activo: true,
+      copia_ci: 'enlace.ficticio@cali.gov.co',
+      copia_ci_requerimientos: 1,
+      copia_ci_vencidos: 8,
+      copia_ci_respondidos: 2,
+      administradores: ['admin.ficticio@cali.gov.co'],
+      dependencias: [],
+      sin_dependencia: 0,
+      a_dependencias: false,
+      columna_68: true,
+      dia_resumen: false,
+      proximo_resumen: '2027-01-04',
+      ultimo_resumen: '2026-12-30',
+      columna_72: true
+    })
+  },
+  {
     nombre: 'respaldo_ok',
     llamada: d => d.sistema.crearRespaldo(),
     respuesta: json(200, { ok: true, archivo: 'respaldo_2026-12-07_1030.json.gz', formato: 3, registros: 4252, conteo: {}, kb: 414, borrados: 0 })
