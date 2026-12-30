@@ -221,7 +221,7 @@ const leer = f => fs.readFileSync(path.join(RAIZ, f), 'utf8');
     for (const f of ['elegirAvisos', 'armarCorreo', 'armarCopiaCi', 'claveAviso', 'copiaValida', 'correosAdministradores', 'debeCorrer',
       'desdeFecha', 'destinatarios', 'hastaFecha', 'hoyColombia', 'porDependencia', 'titularDe', 'desdeVencidosCi', 'desdeLectura', 'diasVencido',
       'textoVencido', 'faltaRestriccion69', 'orfeoDe', 'excluidaDeCopiaCi', 'normalizarNombre', 'elegirRespondidos', 'desdeRespondidos',
-      'claveHistorico', 'textoRespondido', 'msDe'])
+      'claveHistorico', 'textoRespondido', 'msDe', 'marcaLectura'])
       assert.ok(new RegExp(`^(const|function) ${f}\\b`, 'm').test(unido), `falta ${f}`), ok();
     const m = require('module');
     if (typeof m.stripTypeScriptTypes === 'function') {
@@ -484,6 +484,12 @@ const leer = f => fs.readFileSync(path.join(RAIZ, f), 'utf8');
     assert.strictEqual(R.desdeRespondidos(HOY, 'basura'), '2026-12-01T05:00:00.000Z'); ok();
     assert.strictEqual(R.desdeRespondidos(HOY, '2026-12-29T13:00:01.123456+00:00'), '2026-12-29T13:00:01.123Z'); ok();
     assert.strictEqual(R.msDe('2026-12-29T13:00:01.123456+00:00'), Date.UTC(2026, 11, 29, 13, 0, 1, 123)); ok();
+    // Validación del PR #285: la lectura llega hasta la hora menos 5 minutos (transacciones aún sin terminar y reloj)
+    assert.strictEqual(R.MARGEN_LECTURA_MS, 300000); ok();
+    assert.strictEqual(R.marcaLectura(Date.UTC(2026, 11, 30, 13, 0, 0)), '2026-12-30T12:55:00.000Z'); ok();
+    { const fi = leer('supabase/functions/avisos-requerimientos/index.ts');
+      assert.ok(fi.includes('const marca = marcaLectura(Date.now());') && fi.includes(".order('created_at', { ascending: true }).order('id', { ascending: true }).limit(1000)")); ok();
+      assert.ok(fi.includes(".order('id', { ascending: true }).range(desde, desde + 999)") && fi.includes('if ((h.data ?? []).length < 1000) break;')); ok(); }
     // La llave del histórico se arma igual que hist_key en 16_carga_excel.sql
     assert.ok(leer('supabase/16_carga_excel.sql').includes("h.vigencia::text || '|' || coalesce(h.orfeo_entrada, '') || '|' || coalesce(h.radicacion_ente, '') || '|' || h.organismo")); ok();
     assert.strictEqual(R.claveHistorico({ vigencia: 2026, orfeo_entrada: null, radicacion_ente: 'R1', organismo: 'Secretaría Uno' }), '2026||R1|Secretaría Uno'); ok();

@@ -21,7 +21,8 @@
 //     respuesta desde el último envío (config.avisos_req_ultimo), con su radicado de respuesta. El momento se lee de
 //     audit_log (cerrados en la app y retirados por la carga del Excel con respuesta en el histórico; reglas.js,
 //     elegirRespondidos). Sin script SQL ni reservas: si el correo que los lleva falla o no se pudieron leer, NO se avanza
-//     avisos_req_ultimo, para que salgan al día siguiente. avisos_req_ultimo guarda el momento en que empezó la lectura.
+//     avisos_req_ultimo, para que salgan al día siguiente. avisos_req_ultimo guarda hasta dónde se leyó (la hora de la
+//     ejecución menos 5 minutos; reglas.js, marcaLectura) y el histórico se lee por páginas de 1000.
 // Las reglas están en ./reglas.js (pruebas en tests/avisos-requerimientos.test.cjs).
 //
 // Quién la llama:
@@ -39,8 +40,8 @@ import { createClient } from 'jsr:@supabase/supabase-js@2.45.4';
 import { SMTPClient } from 'https://deno.land/x/denomailer@1.6.0/mod.ts';
 import {
   armarCopiaCi, armarCorreo, claveAviso, copiaValida, correosAdministradores, debeCorrer, destinatarios,
-  desdeLectura, desdeRespondidos, elegirAvisos, elegirRespondidos, enviarADependencias, faltaColumna68, faltaRestriccion69, hastaFecha, hoyColombia, planEnvio, porDependencia,
-  RESPONDIDA_EXCEL, titularDe
+  desdeLectura, desdeRespondidos, elegirAvisos, elegirRespondidos, enviarADependencias, faltaColumna68, faltaRestriccion69, hastaFecha, hoyColombia, marcaLectura,
+  msDe, planEnvio, porDependencia, RESPONDIDA_EXCEL, titularDe
 } from './reglas.js';
 
 const CORS = {
@@ -112,8 +113,10 @@ Deno.serve(async req => {
   const copiaCi = String(cfg?.avisos_req_copia_ci ?? '').trim().toLowerCase();
   if (!copiaValida(copiaCi)) return responder({ error: 'El correo del enlace de Control Interno debe ser @cali.gov.co.' }, 500);
 
-  // Momento de esta lectura: será el nuevo avisos_req_ultimo (así ninguna respuesta registrada durante la ejecución se pierde)
-  const marca = new Date().toISOString();
+  // Hasta dónde se lee la auditoría: será el nuevo avisos_req_ultimo. Es la hora MENOS 5 minutos (reglas.js, marcaLectura;
+  // validación del PR #285): created_at es la hora en que empezó el disparador, no la del commit, y una transacción aún sin
+  // terminar dejaría filas con created_at anterior que esta lectura no ve y la siguiente ya no buscaría.
+  const marca = marcaLectura(Date.now());
   // 3. Datos: solo los requerimientos abiertos con fecha límite entre el inicio de la ventana de vencidos (el menor entre
   // el primer día del mes y hace 7 días; script 69) y dentro de 15 días
   const [deps, dir, reqs, entes, perfiles, envs] = await Promise.all([
@@ -134,15 +137,18 @@ Deno.serve(async req => {
 
   // 3b. «Ya respondidos» (29-dic-2026): respuestas registradas desde el último envío, leídas de la auditoría
   const desdeResp = desdeRespondidos(hoy, cfg?.avisos_req_ultimo ?? null);
-  let respondidos: Record<string, unknown>[] = [], errorRespondidos = '', auditoriaTruncada = false, marcaUltimo = marca;
+  // Nunca hacia atrás (dos ejecuciones con menos de 5 minutos entre ellas no vuelven a informar lo ya informado)
+  let respondidos: Record<string, unknown>[] = [], errorRespondidos = '', auditoriaTruncada = false,
+    marcaUltimo = msDe(marca) > msDe(desdeResp) ? marca : desdeResp;
   try {
     const aud = await db.from('audit_log').select('id, registro_id, accion, payload, cambios, created_at')
       .eq('tabla', 'requerimientos').in('accion', ['UPDATE', 'DELETE']).gt('created_at', desdeResp).lte('created_at', marca)
-      .order('id', { ascending: true }).limit(1000);
+      .order('created_at', { ascending: true }).order('id', { ascending: true }).limit(1000);
     if (aud.error) throw new Error(aud.error.message);
     const filasAud = aud.data ?? [];
     // Más de 1000 cambios desde el último envío: se informan los primeros (en orden) y el último envío queda en el último
-    // leído, para que el resto salga al día siguiente (la cadena de auditoría da created_at en el mismo orden que id)
+    // leído, para que el resto salga al día siguiente. Se ordena por created_at (no por id): el id lo da el orden del candado
+    // de la cadena, y created_at se toma antes de ese candado (01_schema.sql:187-189), así que pueden no ir en el mismo orden.
     auditoriaTruncada = filasAud.length >= 1000;
     if (auditoriaTruncada) marcaUltimo = String(filasAud[filasAud.length - 1].created_at);
     const idsCerrados = [...new Set(filasAud.filter(a => a.accion === 'UPDATE' && a.cambios?.estado?.a === 'cerrado').map(a => String(a.registro_id)))];
@@ -155,13 +161,18 @@ Deno.serve(async req => {
       for (const x of r.data ?? []) actuales.set(String(x.id), x);
     }
     const vigs = [...new Set(filasAud.filter(a => a.accion === 'DELETE' && a.payload?.hist_key).map(a => Number(a.payload.vigencia)).filter(Number.isFinite))];
-    let historico: Record<string, unknown>[] = [];
+    const historico: Record<string, unknown>[] = [];
     if (vigs.length) {
-      const h = await db.from('historico_requerimientos')
-        .select('vigencia, orfeo_entrada, radicacion_ente, organismo, orfeo_respuesta, fecha_respuesta, oportunidad')
-        .in('vigencia', vigs).in('oportunidad', RESPONDIDA_EXCEL).range(0, 9999);
-      if (h.error) throw new Error(h.error.message);
-      historico = h.data ?? [];
+      // Por páginas de 1000 (validación del PR #285): PostgREST de Supabase devuelve como máximo «Max rows» filas (1000 por
+      // defecto) aunque se pidan más, sin error; con ~1000 casos al año, una sola vigencia puede pasar de 1000 respondidos
+      for (let desde = 0; ; desde += 1000) {
+        const h = await db.from('historico_requerimientos')
+          .select('id, vigencia, orfeo_entrada, radicacion_ente, organismo, orfeo_respuesta, fecha_respuesta, oportunidad')
+          .in('vigencia', vigs).in('oportunidad', RESPONDIDA_EXCEL).order('id', { ascending: true }).range(desde, desde + 999);
+        if (h.error) throw new Error(h.error.message);
+        historico.push(...(h.data ?? []));
+        if ((h.data ?? []).length < 1000) break;
+      }
     }
     respondidos = elegirRespondidos({ hoy, desde: desdeResp, auditoria: filasAud, actuales, historico, dependencias: depN });
   } catch (e) {

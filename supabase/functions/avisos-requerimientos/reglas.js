@@ -204,6 +204,14 @@ export const faltaColumna68 = error =>
 export const RESPONDIDA_EXCEL = ['A tiempo', 'Tardía', 'Respondida (sin fecha para medir)'];
 /* Milisegundos de un timestamptz de PostgREST («2026-12-29T17:33:00.123456+00:00»): se recortan los microsegundos */
 export const msDe = s => (s ? Date.parse(String(s).replace(/(\.\d{3})\d+/, '$1')) : NaN);
+/* Hasta qué momento se leen las respuestas en cada ejecución (será el nuevo avisos_req_ultimo): la hora de la función MENOS
+   un margen de 5 minutos (validación del PR #285). audit_log.created_at es la hora en que el disparador empezó
+   (01_schema.sql:187, clock_timestamp()), no la del commit: una transacción que todavía no terminó cuando la función lee
+   (p. ej. la carga del Excel) deja filas con created_at ANTERIOR a la hora de lectura que no se ven; sin margen, la
+   siguiente ejecución leería solo después de esa hora y esos respondidos se perderían. El margen cubre también la
+   diferencia de reloj entre la función y la base. Lo de los últimos 5 minutos sale en la ejecución siguiente. */
+export const MARGEN_LECTURA_MS = 5 * 60 * 1000;
+export const marcaLectura = ahoraMs => new Date(ahoraMs - MARGEN_LECTURA_MS).toISOString();
 /* Desde qué momento (ISO UTC) se buscan respuestas: el último envío (config.avisos_req_ultimo) o, si no hay (o no se
    entiende), las 00:00 de Colombia (05:00 UTC) del inicio de la ventana de vencidos de la copia. */
 export const desdeRespondidos = (hoy, ultimo) => {
