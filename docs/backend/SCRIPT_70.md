@@ -116,10 +116,42 @@ cualquier cambio a esos requerimientos hasta que tengan nota.
     con este código → publicar la 3.0. Si la 3.0 sale antes que el backend, funciona, pero apaga el grupo
     `requerimientos` en la pestaña de quien use «Cerrar con ORFEO».
 
+## Ejecución (Claude, 30-dic-2026, con el conector de Supabase; autorización permanente para scripts validados)
+
+Antes de cada paso se comprobó con `list_projects` que el conector solo ve `control-entes` y `control-entes-prueba`.
+Se ejecutó el cuerpo del script (líneas 63 a 469 de main 944ec57; sin el encabezado de comentarios). Las huellas
+`md5(prosrc)` de las tres funciones en la base son IGUALES a las del archivo:
+`cerrar_con_orfeo` d02d815276630be18b51853fb1e959a0, `req_cierre_orfeo_guard` 075118a9a3f19ae53a833701a1056cf7,
+`revisar_cierre_orfeo` 3b8f23df9e52ed91d9ffbdabdabfc337.
+
+- **Modo sin usuario (antes «por verificar»):** el conector llega como `postgres` con `current_setting('role')` = `none`
+  y `auth.uid()` nulo, en prueba y en producción. El modo sin usuario funciona.
+- **control-entes-prueba.** Lectura previa: «antes del 70», guardas del 39, auditoría y regla única en true,
+  0 columnas, 6 requerimientos (1 abierto, 5 cerrados), 0 cerrados sin PDF, 0 cerrados sin radicado, auditoría 1819,
+  0 eslabones rotos. El 70 → 6/6 true. Ensayo dentro de un bloque abortado a propósito (no quedó nada):
+  motivo corto rechazado; SIN_RADICADO sin nota → `nota_faltante`; radicado «ABC» → `salida_mal_escrita`; cierre
+  directo sin radicado ni nota → la guarda lo rechaza; cierre SIN_RADICADO con nota → 1 cerrado, orfeo_salida nulo,
+  `cierre_orfeo_por_email` «sistema»; repetirlo → `ya_cerrado`; auditoría +1, 1 evento script-70, 0 eslabones rotos.
+  Después: 6 requerimientos, 1 abierto, 0 cerrados con ORFEO, auditoría 1819, 0 eventos, 0 eslabones rotos.
+- **Producción.** Lectura previa: «antes del 70», guardas en true, 170 requerimientos (170 abiertos), 0 cerrados,
+  0 sin radicado, auditoría 616, 0 eslabones rotos. El 70 → 6/6 true. Después: los mismos conteos (no cambió datos).
+- **Lista real (fuera del repositorio, `datos_privados/`):** 68 líneas (64 con radicado + 4 respondidas como anexo).
+  En la revisión, cada línea llevó la fecha de la respuesta que muestra ORFEO (el archivo de la lista no trae la
+  fecha de las 64 con radicado). La revisión dio 66 «lista» y 2 `fecha_invalida` (fecha
+  de la respuesta anterior a la fecha de recibo de la app):
+  - una se dejó por fuera: el documento de ORFEO se llama «primer requerimiento» y es anterior a la entrada, así
+    que puede no ser la respuesta. Queda para que la revise Erika;
+  - la otra es un «Oficio de respuesta» fechado dos días antes del recibo; ORFEO anota que se archivó «Tramitado y
+    enviado por correo» dos días después del recibo, y se cerró con esa fecha.
+- **Cierre:** `cerrar_con_orfeo` con 67 líneas en una sola llamada → 67 cerrados, 4 sin radicado de salida. Después:
+  170 requerimientos, 103 abiertos (2024: 19, 2025: 48, 2026: 36), 67 cerrados con ORFEO, 4 sin radicado y los 4 con
+  nota, auditoría 683 (+67, como «sistema»), 0 eslabones rotos, 1 evento script-70.
+- Volver atrás un cierre: «Reabrir» (63) en la 3.0 con motivo, uno por uno.
+
 ## Por verificar
 
-- En Supabase real: que el SQL Editor y el conector lleguen con `current_setting('role')` distinto de `authenticated` y `anon`
-  (si no, «Sin sesión»).
+- En Supabase real: el modo sin usuario desde el SQL Editor (con el conector ya se comprobó el 30-dic-2026, sección
+  «Ejecución»).
 - Un mismo radicado de respuesta que contesta dos entradas lo bloquea la regla única `requerimientos_orfeo_unq` (01:109): una
   de las dos se cierra con otro radicado o como `SIN_RADICADO` con nota.
 - El caso real de Bienestar Social con Bienes y Servicios (dos filas con el mismo ORFEO de entrada): sale `ambiguo` si las dos
@@ -136,7 +168,7 @@ cualquier cambio a esos requerimientos hasta que tengan nota.
 - `tests/cerrar-con-orfeo-70.test.mjs`: 277 verificaciones en PGlite (257 del implementador + 20 del validador, VALIDACION_PR_288.md). Con `CE_PROBAR_COMO=antes` falla, como debe.
 - Mutaciones del script (programa del implementador, fuera del repositorio): 22 de 23 detectadas. La que no se detecta (no
   revisar «salida repetida» en las líneas SIN_RADICADO) es equivalente: esas líneas nunca entran en la lista de salidas.
-- Sin ejecutar en Supabase (ni prueba ni producción). Lo valida otro agente antes.
+- Validado por otro agente (VALIDACION_PR_288.md) y ejecutado el 30-dic-2026 en prueba y producción (sección «Ejecución»).
 - Tope por llamado: 200 líneas (en la base, la 3.0 y el backend). Con 200, el cuerpo más grande de estas rutas (unos
   293 KB, solo ASCII) queda por debajo del de `PUT /api/v1/planes/{plan_id}`, y el tope de 2 MiB del backend lo cubre
-  aunque todo el texto lleve tildes (DISENO_BACKEND §22.2). La lista real tiene 64.
+  aunque todo el texto lleve tildes (DISENO_BACKEND §22.2). La lista real tiene 68 líneas.
