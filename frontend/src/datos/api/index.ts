@@ -41,7 +41,15 @@ export const ESCRITURAS: Readonly<Record<ModuloConectable, readonly string[]>> =
   historico: ['cargarVigencias'],
   actividad: ['registrarNotificacion', 'registrarInforme'],
   cruces: ['guardarTema', 'guardarRevision'],
-  requerimientos: ['crear', 'cerrar', 'escalar', 'corregir', 'reabrir', 'cerrarConOrfeo', 'solicitarRevisionOrfeo'],
+  requerimientos: [
+    'crear',
+    'cerrar',
+    'escalar',
+    'corregir',
+    'reabrir',
+    'cerrarConOrfeo',
+    'solicitarRevisionOrfeo'
+  ],
   planes: [
     'guardar',
     'eliminar',
@@ -283,7 +291,10 @@ export function datosApi(c: ClienteApi): DatosApi {
         c.pedir<SolicitudOrfeoPedida>('POST', '/requerimientos/orfeo/solicitudes', { json: {} }),
       async ultimaSolicitudOrfeo() {
         return (
-          await c.pedir<{ solicitud: SolicitudOrfeo | null }>('GET', '/requerimientos/orfeo/solicitudes/ultima')
+          await c.pedir<{ solicitud: SolicitudOrfeo | null }>(
+            'GET',
+            '/requerimientos/orfeo/solicitudes/ultima'
+          )
         ).solicitud;
       },
       async urlSoporte(path) {

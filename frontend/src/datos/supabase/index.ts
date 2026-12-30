@@ -267,7 +267,9 @@ const FALTA_SCRIPT_70 = 'Falta ejecutar en Supabase el script supabase/70_cerrar
 const FALTA_SCRIPT_71 = 'Falta ejecutar en Supabase el script supabase/71_conectar_con_orfeo.sql';
 /** La base todavía no tiene una tabla nueva (script sin instalar): 42P01 de PostgreSQL o PGRST205 de la API. */
 const faltaTabla = (e: { code?: string; message?: string }) =>
-  e.code === '42P01' || e.code === 'PGRST205' || /Could not find the table|relation .* does not exist/i.test(e.message ?? '');
+  e.code === '42P01' ||
+  e.code === 'PGRST205' ||
+  /Could not find the table|relation .* does not exist/i.test(e.message ?? '');
 
 const esFuncionFaltante = (e: { code?: string; message?: string }) =>
   e.code === 'PGRST202' || e.code === '42883' || /Could not find the function/i.test(e.message ?? '');

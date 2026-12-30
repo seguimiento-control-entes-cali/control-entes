@@ -72,9 +72,10 @@
     "requerimientos.corregir: el asunto, con motivo": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde ci",
     "requerimientos.reabrir: sin motivo": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde ci",
     "requerimientos.reabrir: el de la dependencia A, con motivo": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde ci",
-    "requerimientos.revisarCierreOrfeo: el de la dependencia B, con radicado": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde ci",
-    "requerimientos.cerrarConOrfeo: sin motivo": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde ci",
-    "requerimientos.cerrarConOrfeo: el de la dependencia B, con motivo": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde ci"
+    "requerimientos.revisarCierreOrfeo: el de la dependencia B, con radicado": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde",
+    "requerimientos.cerrarConOrfeo: sin motivo": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde",
+    "requerimientos.cerrarConOrfeo: el de la dependencia B, con motivo": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde",
+    "requerimientos.solicitarRevisionOrfeo: pedir la revisión de ORFEO": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde"
   },
   "T-02": {
     "catalogos.entes: al empezar": "inactivo admin_aal1 alcalde_aal1",
@@ -87,6 +88,7 @@
     "requerimientos.lista: al empezar, vigencia 2025": "inactivo admin_aal1 alcalde_aal1",
     "requerimientos.lista: al empezar, vigencia 1999": "inactivo admin_aal1 alcalde_aal1",
     "planes.datos: al empezar": "inactivo admin_aal1 alcalde_aal1",
+    "requerimientos.ultimaSolicitudOrfeo: al empezar": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde",
     "planes.papelera: al empezar": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde",
     "planes.inventarioArchivos: al empezar": "inactivo admin_aal1 alcalde_aal1",
     "sistema.respaldos: al empezar": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde ci",
@@ -103,6 +105,7 @@
     "requerimientos.lista: al terminar, vigencia 2025": "inactivo admin_aal1 alcalde_aal1",
     "requerimientos.lista: al terminar, vigencia 1999": "inactivo admin_aal1 alcalde_aal1",
     "planes.datos: al terminar": "inactivo admin_aal1 alcalde_aal1",
+    "requerimientos.ultimaSolicitudOrfeo: al terminar": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde",
     "planes.papelera: al terminar": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde",
     "planes.inventarioArchivos: al terminar": "inactivo admin_aal1 alcalde_aal1",
     "sistema.respaldos: al terminar": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde ci",

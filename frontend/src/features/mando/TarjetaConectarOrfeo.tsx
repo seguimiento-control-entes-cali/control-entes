@@ -53,7 +53,8 @@ export function TarjetaConectarOrfeo({ perfil }: { perfil: Perfil }) {
         'ok'
       );
     },
-    onError: (e: unknown) => avisar(e instanceof Error ? e.message : 'No se pudo enviar la solicitud.', 'error')
+    onError: (e: unknown) =>
+      avisar(e instanceof Error ? e.message : 'No se pudo enviar la solicitud.', 'error')
   });
   if (!puede) return null;
   const s = ultima.data ?? null;
@@ -64,12 +65,15 @@ export function TarjetaConectarOrfeo({ perfil }: { perfil: Perfil }) {
         <div>
           <h3>Revisión en ORFEO</h3>
           <div className="sub" style={{ margin: '2px 0 0' }}>
-            La revisión se hace con la cuenta de ORFEO abierta en el equipo de la administradora: busca la respuesta de
-            los requerimientos abiertos y cierra los que ya tienen radicado de respuesta. Puede tardar unos minutos.
+            La revisión se hace con la cuenta de ORFEO abierta en el equipo de la administradora: busca la
+            respuesta de los requerimientos abiertos y cierra los que ya tienen radicado de respuesta. Puede
+            tardar unos minutos.
           </div>
           {ultima.isError && (
             <div className="sub" style={{ margin: '6px 0 0' }}>
-              {ultima.error instanceof Error ? ultima.error.message : 'No se pudo leer el estado de la revisión.'}
+              {ultima.error instanceof Error
+                ? ultima.error.message
+                : 'No se pudo leer el estado de la revisión.'}
             </div>
           )}
           {s && <Estado s={s} />}

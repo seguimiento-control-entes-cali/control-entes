@@ -142,6 +142,8 @@ export function escenario(e: Entrada): Paso[] {
     grupo = 'requerimientos';
     for (const v of [2026, 2025, 1999])
       cada('requerimientos.lista', `${momento}, vigencia ${v}`, d => d.requerimientos.lista(v));
+    // Script 71: estado de «Conectar con ORFEO» (solo Super administrador y Control Interno)
+    cada('requerimientos.ultimaSolicitudOrfeo', momento, d => d.requerimientos.ultimaSolicitudOrfeo());
     grupo = 'planes';
     cada('planes.datos', momento, d => d.planes.datos());
     cada('planes.papelera', momento, d => d.planes.papelera());
@@ -422,7 +424,8 @@ export function escenario(e: Entrada): Paso[] {
   paso('secA', 'requerimientos.cerrar', 'otra vez, tras reabrir', (d, m) =>
     d.requerimientos.cerrar(R(m, 'reqA', '2026EE00000101'), ORFEO(77), '2026-11-28', pdf('de nuevo'))
   );
-  // Script 70: solo el Super administrador cierra con el radicado ORFEO de respuesta, sin PDF, con motivo
+  // Script 70 y 71: el Super administrador y Control Interno cierran con el radicado ORFEO de respuesta, sin PDF, con
+  // motivo (Control Interno lo hace primero: el Super administrador encuentra el requerimiento ya cerrado)
   const MOTIVO_ORFEO = 'Paridad: respondido en ORFEO, cierre sin PDF';
   cada('requerimientos.revisarCierreOrfeo', 'el de la dependencia B, con radicado', (d, m) =>
     d.requerimientos.revisarCierreOrfeo([{ id: de(m, 'reqB'), salida: ORFEO(88) }])
@@ -446,6 +449,11 @@ export function escenario(e: Entrada): Paso[] {
   );
   cada('requerimientos.cerrarConOrfeo', 'el de la dependencia B, con motivo', (d, m) =>
     d.requerimientos.cerrarConOrfeo([{ id: de(m, 'reqB'), salida: ORFEO(88) }], MOTIVO_ORFEO)
+  );
+  // Script 71: «Conectar con ORFEO». Control Interno deja la solicitud en cola; el Super administrador recibe la misma
+  // (nunca dos activas)
+  cada('requerimientos.solicitarRevisionOrfeo', 'pedir la revisión de ORFEO', d =>
+    d.requerimientos.solicitarRevisionOrfeo()
   );
 
   const fila = (x: number, organismo: string, abierta: boolean): FilaHistorico => ({
