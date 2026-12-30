@@ -1,16 +1,16 @@
 # Calidad y pruebas · Control de Entes
 
-Expediente técnico para DATIC · Estado al 16 de diciembre de 2026. Qué pruebas automáticas existen, cuántas son, cómo se
+Expediente técnico para DATIC · Estado al 29 de diciembre de 2026. Qué pruebas automáticas existen, cuántas son, cómo se
 controla cada cambio. El detalle archivo por archivo está en `docs/datic/CALIDAD_Y_PRUEBAS.md` del repositorio.
 
 ## 1. Resumen
 
 | Capa                            | Herramienta                          | Cantidad y resultado                                                                    | Corre en GitHub              |
 | ------------------------------- | ------------------------------------ | --------------------------------------------------------------------------------------- | ---------------------------- |
-| Base de datos, reglas y scripts | Node y **PostgreSQL real** (PGlite)  | 43 archivos de prueba, cada uno con sus verificaciones; en verde                        | Sí, en cada cambio           |
-| App 3.0 (`frontend/`)           | Vitest                               | **629 pruebas** en 114 archivos; en verde en UTC y America/Bogota                       | Sí, en cada cambio           |
-| Backend (`backend/`)            | pytest con PostgreSQL 17 real        | **4.049 pruebas**; en verde                                                             | Sí, cuando cambia el backend |
-| Prueba de carga                 | Generador de carga en GitHub Actions | 80, 150 y 240 usuarios cumplen con los datos de hoy; 240 cumplen con 10 veces más datos | A pedido                     |
+| Base de datos, reglas y scripts | Node y **PostgreSQL real** (PGlite)  | 69 archivos de prueba, cada uno con sus verificaciones; en verde                        | Sí, en cada cambio           |
+| App 3.0 (`frontend/`)           | Vitest                               | **948 pruebas** en 144 archivos; en verde en UTC y America/Bogota                       | Sí, en cada cambio           |
+| Backend (`backend/`)            | pytest con PostgreSQL 17 real        | **4.520 pruebas** (6 omitidas y 9 fallos esperados marcados); en verde                                                             | Sí, cuando cambia el backend |
+| Prueba de carga                 | Generador de carga en GitHub Actions | 80, 150 y 240 usuarios cumplen con los datos de hoy y 240 con 10 veces más; con 100 veces más y a 5 años, el histórico completo es el punto débil (detalle en el resumen ejecutivo) | A pedido                     |
 
 - **Lo más fuerte:** las reglas de permisos se prueban en PostgreSQL real, **rol por rol**, en cada cambio, y cada script de
   base que cambia permisos trae una prueba que **falla sin la corrección**.
@@ -45,6 +45,9 @@ la base aparece fuera de su único lugar permitido, o si una ruta queda sin regl
 | Vulnerabilidades | Cada envío a `main`, cada solicitud de cambios y cada lunes | `npm audit`, `pip-audit` y Trivy (repositorio e imagen del backend) |
 | Backend · paridad de caminos | Cuando cambia el backend, la base o la capa de datos | Compara la 3.0 directa a Supabase con la 3.0 por el backend: respuesta, rechazos, filas y auditoría |
 | Backend · prueba real y prueba de carga | A pedido | Conexión a la base de prueba y medición con 80, 150 y 240 usuarios |
+| Pruebas de la app real (E2E) | A pedido | Robot que recorre la 3.0 real con cuentas ficticias, contra la base de prueba o contra una Supabase encendida dentro de GitHub Actions |
+| Ensayo de recuperación | A pedido | Restaura una copia en otro servidor con datos ficticios y comprueba el resultado |
+| Render al día | Todos los días, 7:00 a. m. | Avisa si el servidor de Render quedó atrás del último `main` en verde |
 
 ### 3.2 Comprobaciones obligatorias para unir a `main`
 

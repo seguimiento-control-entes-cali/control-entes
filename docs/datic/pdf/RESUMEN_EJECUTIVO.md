@@ -39,7 +39,7 @@ La app se desarrolló con inteligencia artificial y **no usa IA al funcionar**; 
 | Permisos por rol     | Aplicados por la base (RLS), no solo por la pantalla; probados rol por rol en PostgreSQL real en cada cambio                             |
 | Auditoría encadenada | Encadenada con SHA-256, inalterable desde la aplicación y verificable                                                                    |
 | Cuentas y PDF        | Solo por invitación (registro público cerrado); toda cuenta nueva nace inactiva; cada dependencia lee solo sus propios PDF               |
-| Pruebas automáticas  | 4.049 pruebas del backend y 629 de la 3.0, en verde; pruebas de la base en PostgreSQL real; cuatro comprobaciones obligatorias en GitHub |
+| Pruebas automáticas  | 4.520 pruebas del backend y 948 de la 3.0, en verde; pruebas de la base en PostgreSQL real; cuatro comprobaciones obligatorias en GitHub |
 
 ## 4. Rendimiento
 
@@ -51,7 +51,7 @@ contra el servidor de ensayos en Render (plan Starter, solo lecturas):
 | -------------------------------------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | Los de hoy                             | 80, 150 y 240 | **Cumple** en 4 de 5 corridas en GitHub Actions (p95 de 1,07 s o menos); contra Render, 240 usuarios: p95 peor 0,409 s                        |
 | 10 veces                               | 240           | **Cumple** (p95 peor 0,546 s; GitHub Actions)                                                                                                 |
-| 100 veces (365.100 filas de histórico) | 240           | 0 errores del servidor; 12 de 13 pantallas con p95 menor de 0,42 s. El histórico completo de supervisión **no cumple** (2,07 a 2,76 s); pidiendo la vigencia en curso **cumple** (p95 0,60 a 0,68 s) |
+| 100 veces (365.100 filas de histórico) | 240           | 0 errores del servidor; 12 de 13 pantallas con p95 menor de 0,41 s. El histórico completo de supervisión **no cumple** (2,07 a 2,76 s); pidiendo la vigencia en curso **cumple** (p95 0,60 a 0,68 s) |
 | A 5 años (8.651 filas de histórico)    | 240           | Contra Render: pidiendo la lista completa cada vez **no cumple** (2,18 y 2,33 s); con la lectura condicional que usa la 3.0 (`ETag`, respuesta 304 si nada cambió) **cumple** (p95 peor 0,298 s); con 80 y 150 usuarios cumple también la lista completa |
 
 ## 5. Lo que se pide a DATIC

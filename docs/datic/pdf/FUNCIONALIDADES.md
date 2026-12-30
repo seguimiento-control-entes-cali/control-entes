@@ -87,7 +87,7 @@ oculto.
 - **Cumplimiento por secretaría** (supervisión): tasa de incumplimiento; rojo ≥ 40 %, verde < 20 %, «muestra insuficiente»
   con menos de 10 casos.
 - **Cruces y temas** (todos ven; supervisión clasifica): alerta cuando varios entes piden sobre el mismo caso.
-- **Histórico de radicados** (todos; la dependencia lo suyo): vigencias 2024 a 2026 desde los Excel de control.
+- **Histórico de radicados** (todos; la dependencia lo suyo): todas las vigencias que traen los Excel de control cargados, más el año en curso (sin años fijos).
 - **Cargar Excel de control** (solo admin): vista previa y nada se guarda hasta confirmar.
 
 ### 3.5 Planes de mejoramiento
