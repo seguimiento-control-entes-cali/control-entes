@@ -55,6 +55,7 @@ from control_entes.modules.requerimientos.dominio.modelos import (
     ruta_soporte,
     validar_cierre,
     validar_correccion,
+    validar_motivo_cierre_orfeo,
     validar_nuevo,
     validar_reapertura,
 )
@@ -169,6 +170,12 @@ def test_validar_reapertura_igual_a_la_3_0(caso: dict[str, Any]) -> None:
     assert validar_reapertura(caso["motivo"], caso["estado"]) == caso["error"]
 
 
+@pytest.mark.parametrize("caso", DATOS["motivosOrfeo"], ids=lambda c: str(c["error"])[:30])
+def test_validar_motivo_cierre_orfeo_igual_a_la_3_0(caso: dict[str, Any]) -> None:
+    """Script 70: el motivo de «Cerrar con ORFEO» se revisa igual y con los mismos textos que la 3.0."""
+    assert validar_motivo_cierre_orfeo(caso["motivo"]) == caso["error"]
+
+
 @pytest.mark.parametrize("caso", DATOS["fechas"], ids=lambda c: c["f"] or "vacia")
 def test_fecha_corta_igual_a_la_3_0(caso: dict[str, str]) -> None:
     assert fecha_corta(caso["f"]) == caso["corta"]
@@ -253,6 +260,14 @@ class RepoFalso:
 
     async def reabrir(self, requerimiento_id: str, motivo: str) -> None:
         self.llamadas.append(("reabrir", (requerimiento_id, motivo)))
+
+    async def revisar_cierre_orfeo(self, lineas: list[dict[str, str]]) -> dict[str, object]:
+        self.llamadas.append(("revisar_cierre_orfeo", (lineas,)))
+        return {"revisadas": len(lineas), "validas": len(lineas), "lineas": []}
+
+    async def cerrar_con_orfeo(self, lineas: list[dict[str, str]], motivo: str) -> dict[str, object]:
+        self.llamadas.append(("cerrar_con_orfeo", (lineas, motivo)))
+        return {"cerrados": len(lineas), "requerimientos": []}
 
 
 @dataclass
@@ -436,6 +451,23 @@ def test_corregir_limpia_revisa_y_pasa_a_la_base() -> None:
     with pytest.raises(DatosRechazados, match="motivo"):
         asyncio.run(casos.corregir(repo, "id-1", sin_motivo))
     assert [n for n, _ in repo.llamadas] == ["para_corregir"]
+
+
+def test_cerrar_con_orfeo_revisa_el_motivo_antes_de_llamar_a_la_base() -> None:
+    """Script 70: sin motivo (o corto, o largo) no se llama a la base; con motivo va recortado."""
+    lineas = [{"entrada": "900000000000000001", "salida": "910000000000000001"}]
+    for malo in ("", "   ", " corto ", "x" * 1001):
+        repo = RepoFalso()
+        with pytest.raises(DatosRechazados, match="motivo"):
+            asyncio.run(casos.cerrar_con_orfeo(repo, lineas, malo))
+        assert repo.llamadas == []
+    repo = RepoFalso()
+    resultado = asyncio.run(casos.cerrar_con_orfeo(repo, lineas, "  Respuesta ya radicada en ORFEO  "))
+    assert resultado["cerrados"] == 1
+    assert repo.llamadas == [("cerrar_con_orfeo", (lineas, "Respuesta ya radicada en ORFEO"))]
+    repo = RepoFalso()
+    asyncio.run(casos.revisar_cierre_orfeo(repo, lineas))
+    assert repo.llamadas == [("revisar_cierre_orfeo", (lineas,))]
 
 
 def test_b51_sin_registro_de_la_descarga_no_hay_enlace() -> None:

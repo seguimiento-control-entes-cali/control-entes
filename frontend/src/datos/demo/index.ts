@@ -58,7 +58,21 @@ import {
 import { huellaArchivo } from '../../dominio/huella-archivo';
 import { fechaColombia } from '../../dominio/fechas';
 import { textoCorto } from '../../dominio/actividad';
-import { validarCorreccion, validarReapertura, type Requerimiento } from '../../dominio/requerimientos';
+import {
+  validarCorreccion,
+  validarMotivoCierreOrfeo,
+  validarReapertura,
+  type Requerimiento
+} from '../../dominio/requerimientos';
+import {
+  SALIDA_ORFEO,
+  SIN_RADICADO,
+  validarNotaLineaOrfeo,
+  type CierreOrfeoHecho,
+  type LineaOrfeo,
+  type LineaRevisada,
+  type RevisionCierreOrfeo
+} from '../../dominio/cierre-orfeo';
 import {
   completarHistorico,
   desdeBaseDeDatos,
@@ -164,6 +178,87 @@ export function datosDemo(): Datos {
   const notificaciones: Notificacion[] = [];
   // Requerimientos del módulo operativo (los mismos 15 de la 2.x, con fechas relativas a hoy)
   const reqs: Requerimiento[] = semillaRequerimientos(fechaColombia(new Date()));
+  // «Cerrar con ORFEO» (script 70) en la demostración: se busca por id o por el radicado (la semilla no trae el ORFEO
+  // de entrada del Excel); mismas revisiones que revisar_cierre_orfeo en la base, en el mismo orden.
+  const exigirAdminOrfeo = () => {
+    const p = actual?.perfil;
+    if (!p || p.rol !== 'admin' || actual?.sesion.nivel !== 'aal2')
+      throw new ErrorDatos(
+        'otro',
+        'Solo el Super administrador cierra requerimientos con el radicado ORFEO (con su código de verificación).'
+      );
+    return p;
+  };
+  const revisarOrfeoDemo = (lineas: readonly LineaOrfeo[]): RevisionCierreOrfeo => {
+    exigirAdminOrfeo();
+    if (lineas.length === 0)
+      throw new ErrorDatos(
+        'otro',
+        'Pegue al menos una línea con el ORFEO de entrada y el radicado de respuesta.'
+      );
+    if (lineas.length > 500)
+      throw new ErrorDatos('otro', 'Se pueden cerrar hasta 200 requerimientos por vez.');
+    const hoy = fechaColombia(new Date());
+    const vistas = new Set<string>();
+    const salidas = new Set<string>();
+    let validas = 0;
+    let sinRad = 0;
+    const revisadas = lineas.map((l, i): LineaRevisada => {
+      const entrada = (l.entrada ?? '').trim();
+      const salida = (l.salida ?? '').trim();
+      const sin = salida.toUpperCase() === SIN_RADICADO;
+      const nota = (l.nota ?? '').trim();
+      const clave = (l.id ?? '').trim() || entrada.toUpperCase();
+      const t = reqs.find(x =>
+        l.id ? x.id === l.id.trim() : x.radicado.toUpperCase() === entrada.toUpperCase()
+      );
+      let estado: LineaRevisada['estado'] = 'lista';
+      let detalle = '';
+      if (!clave || !salida)
+        [estado, detalle] = ['incompleta', 'Falta el ORFEO de entrada o el radicado de respuesta.'];
+      else if (!t) [estado, detalle] = ['no_encontrado', 'No hay un requerimiento con ese ORFEO de entrada.'];
+      else if (t.estado === 'cerrado') [estado, detalle] = ['ya_cerrado', 'Ya está cerrado.'];
+      else if (!sin && !SALIDA_ORFEO.test(salida))
+        [estado, detalle] = ['salida_mal_escrita', 'El radicado de respuesta debe tener de 10 a 20 números.'];
+      else if (sin && validarNotaLineaOrfeo(nota))
+        [estado, detalle] = ['nota_faltante', validarNotaLineaOrfeo(nota) ?? ''];
+      else if (vistas.has(t.id))
+        [estado, detalle] = ['repetido', 'Este requerimiento ya está en otra línea.'];
+      else if (!sin && salidas.has(salida))
+        [estado, detalle] = ['salida_repetida', 'Esa respuesta ya está en otra línea.'];
+      else if (!sin && reqs.some(x => x.orfeo_salida === salida))
+        [estado, detalle] = ['salida_usada', 'Ese radicado de respuesta ya cierra otro requerimiento.'];
+      const fecha = l.fecha?.trim() || (estado === 'lista' ? hoy : null);
+      if (estado === 'lista' && fecha && (fecha > hoy || (t && fecha < t.fecha_radicacion)))
+        [estado, detalle] = [
+          'fecha_invalida',
+          'La fecha de respuesta no puede ser futura ni anterior a la de recibo.'
+        ];
+      if (estado === 'lista' && t) {
+        validas++;
+        vistas.add(t.id);
+        if (sin) sinRad++;
+        else salidas.add(salida);
+      }
+      return {
+        linea: i + 1,
+        entrada,
+        salida: sin ? null : salida,
+        sin_radicado: sin,
+        nota: nota || null,
+        fecha,
+        estado,
+        detalle,
+        id: t?.id ?? null,
+        radicado: t?.radicado ?? null,
+        vigencia: t?.vigencia ?? null,
+        ente: t ? (entes.find(e => e.id === t.ente_id)?.nombre ?? null) : null,
+        dependencia: t ? (dependencias.find(d => d.id === t.dependencia_id)?.nombre ?? null) : null,
+        asunto: t?.asunto ?? null
+      };
+    });
+    return { revisadas: lineas.length, validas, sin_radicado: sinRad, hoy, lineas: revisadas };
+  };
   const alertasLog: { requerimiento_id: string; canal: string }[] = [];
   // Planes de mejoramiento de la demostración (los mismos de la 2.x, ficticios)
   const planes = semillaPlanes(fechaColombia(new Date()));
@@ -1696,6 +1791,61 @@ export function datosDemo(): Datos {
           ...diferencias(antes, { ...t }),
           reapertura_motivo: { de: null, a: motivo }
         });
+      },
+      async revisarCierreOrfeo(lineas) {
+        return revisarOrfeoDemo(lineas);
+      },
+      async cerrarConOrfeo(lineas, motivoPedido) {
+        // Mismas reglas y orden que cerrar_con_orfeo en la base (supabase/70_cerrar_con_radicado_orfeo.sql)
+        const p = exigirAdminOrfeo();
+        const errorMotivo = validarMotivoCierreOrfeo(motivoPedido);
+        if (errorMotivo) throw new ErrorDatos('otro', errorMotivo);
+        const revision = revisarOrfeoDemo(lineas);
+        const mala = revision.lineas.find(l => l.estado !== 'lista');
+        if (mala)
+          throw new ErrorDatos(
+            'otro',
+            `Línea ${mala.linea} (${mala.entrada || mala.id || ''}): ${mala.detalle}. No se cerró ninguno.`
+          );
+        const motivo = motivoPedido.trim();
+        const hecho: CierreOrfeoHecho = { cerrados: 0, sin_radicado: 0, requerimientos: [] };
+        for (const l of revision.lineas) {
+          const t = reqs.find(x => x.id === l.id);
+          if (!t) continue;
+          const antes = { ...t };
+          Object.assign(t, {
+            estado: 'cerrado',
+            orfeo_salida: l.salida,
+            fecha_cierre: l.fecha,
+            soporte_path: null,
+            soporte_hash: null
+          });
+          auditar(
+            'requerimientos',
+            'UPDATE',
+            t.id,
+            { ...t, cierre_orfeo_motivo: motivo, cierre_orfeo_nota: l.nota },
+            p.correo,
+            {
+              ...diferencias(antes, { ...t }),
+              cierre_orfeo_motivo: { de: null, a: motivo },
+              ...(l.nota ? { cierre_orfeo_nota: { de: null, a: l.nota } } : {})
+            }
+          );
+          if (l.sin_radicado) hecho.sin_radicado++;
+          hecho.cerrados++;
+          hecho.requerimientos.push({
+            linea: l.linea,
+            id: t.id,
+            radicado: t.radicado,
+            entrada: l.entrada,
+            salida: l.salida,
+            sin_radicado: l.sin_radicado,
+            nota: l.nota,
+            fecha: l.fecha ?? ''
+          });
+        }
+        return hecho;
       },
       async escalar(id, canal) {
         const p = actual?.perfil;

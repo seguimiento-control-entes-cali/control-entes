@@ -17,7 +17,10 @@ Consultas (lista blanca de ``core/sql_permitido.py``; valores solo por parámetr
 * corregir: los datos actuales del requerimiento (``req_read``; para comparar, como la pantalla) y
   ``public.corregir_requerimiento($1, …, $8)`` (script 62: solo el Super administrador con código, con motivo);
 * reabrir: el estado actual (``req_read``) y ``public.reabrir_requerimiento($1, $2)`` (script 63: solo el Super
-  administrador con código, con motivo; el PDF no se borra del depósito).
+  administrador con código, con motivo; el PDF no se borra del depósito);
+* cerrar con ORFEO (script 70): ``public.revisar_cierre_orfeo($1::jsonb)`` (solo lee, en una transacción de solo
+  lectura) y ``public.cerrar_con_orfeo($1::jsonb, $2)`` (solo el Super administrador con código, con motivo, todo o
+  nada).
 
 Errores (por FUERA de la transacción, que ya se deshizo; ``errorRequerimiento`` de la 3.0, ``index.ts:96-106``):
 radicado u ORFEO repetidos → 409 con el texto de la 3.0; política RLS que rechaza la fila → 403 «Tu rol no tiene
@@ -27,6 +30,7 @@ el texto de la pantalla; llave foránea (ente o dependencia que no existe) → 4
 
 from __future__ import annotations
 
+import json
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import date
@@ -75,6 +79,9 @@ _SQL_PARA_CORREGIR: Final = (
 _SQL_CORREGIR: Final = "select public.corregir_requerimiento($1, $2, $3, $4, $5, $6, $7, $8)"
 _SQL_ESTADO: Final = "select r.estado from public.requerimientos r where r.id = $1"
 _SQL_REABRIR: Final = "select public.reabrir_requerimiento($1, $2)"
+# Script 70: el resultado jsonb se pide como texto (asyncpg no tiene conversor de jsonb), como cargar_historico
+_SQL_REVISAR_ORFEO: Final = "select public.revisar_cierre_orfeo($1::jsonb)::text as resultado"
+_SQL_CERRAR_ORFEO: Final = "select public.cerrar_con_orfeo($1::jsonb, $2)::text as resultado"
 
 
 def _fecha(valor: object) -> str | None:
@@ -216,3 +223,20 @@ class RepositorioRequerimientosBd:
         with errores_de_requerimientos():
             async with self._transacciones.abrir() as bd:
                 await bd.execute(_SQL_REABRIR, UUID(requerimiento_id), motivo)
+
+    async def revisar_cierre_orfeo(self, lineas: list[dict[str, str]]) -> dict[str, object]:
+        with errores_de_requerimientos():
+            async with self._transacciones.abrir(solo_lectura=True) as bd:
+                texto = await bd.fetchval(_SQL_REVISAR_ORFEO, json.dumps(lineas, ensure_ascii=False))
+        return _objeto(texto)
+
+    async def cerrar_con_orfeo(self, lineas: list[dict[str, str]], motivo: str) -> dict[str, object]:
+        with errores_de_requerimientos():
+            async with self._transacciones.abrir() as bd:
+                texto = await bd.fetchval(_SQL_CERRAR_ORFEO, json.dumps(lineas, ensure_ascii=False), motivo)
+        return _objeto(texto)
+
+
+def _objeto(texto: object) -> dict[str, object]:
+    datos = json.loads(str(texto)) if texto is not None else {}
+    return datos if isinstance(datos, dict) else {}

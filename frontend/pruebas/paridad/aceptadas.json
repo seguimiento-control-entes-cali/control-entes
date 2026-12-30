@@ -71,7 +71,10 @@
     "requerimientos.corregir: sin motivo": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde ci",
     "requerimientos.corregir: el asunto, con motivo": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde ci",
     "requerimientos.reabrir: sin motivo": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde ci",
-    "requerimientos.reabrir: el de la dependencia A, con motivo": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde ci"
+    "requerimientos.reabrir: el de la dependencia A, con motivo": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde ci",
+    "requerimientos.revisarCierreOrfeo: el de la dependencia B, con radicado": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde ci",
+    "requerimientos.cerrarConOrfeo: sin motivo": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde ci",
+    "requerimientos.cerrarConOrfeo: el de la dependencia B, con motivo": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde ci"
   },
   "T-02": {
     "catalogos.entes: al empezar": "inactivo admin_aal1 alcalde_aal1",

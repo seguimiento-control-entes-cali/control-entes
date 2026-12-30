@@ -7,6 +7,7 @@ import type { EventoAuditoria, ResultadoVerificacion } from '../../dominio/audit
 import type { Notificacion, PerfilActividad } from '../../dominio/actividad';
 import type { RevisionCruce, TemaManual } from '../../dominio/cruces';
 import type { CorreccionRequerimiento, Requerimiento } from '../../dominio/requerimientos';
+import type { CierreOrfeoHecho, LineaOrfeo, RevisionCierreOrfeo } from '../../dominio/cierre-orfeo';
 import type { ArchivoSoporte } from '../../dominio/huella-archivo';
 import type { AccionCuenta, Cuenta } from '../../dominio/cuentas';
 import type { DatosPlanes } from '../../dominio/planes';
@@ -280,6 +281,16 @@ export interface RepositorioRequerimientos {
    * guarda el antes, el después y el motivo.
    */
   reabrir(id: string, motivo: string): Promise<void>;
+  /**
+   * Vista previa de «Cerrar con ORFEO» (revisar_cierre_orfeo, script 70): la base dice, línea por línea, si se puede
+   * cerrar o por qué no. No cambia nada. Solo el Super administrador con su código.
+   */
+  revisarCierreOrfeo(lineas: readonly LineaOrfeo[]): Promise<RevisionCierreOrfeo>;
+  /**
+   * Cierra uno o varios abiertos con el radicado ORFEO de respuesta, sin PDF (cerrar_con_orfeo, script 70): solo el
+   * Super administrador con su código, con motivo, todo o nada; la auditoría guarda el antes, el después y el motivo.
+   */
+  cerrarConOrfeo(lineas: readonly LineaOrfeo[], motivo: string): Promise<CierreOrfeoHecho>;
   /** Enlace temporal (5 minutos) para ver el PDF de soporte del depósito privado soportes. */
   urlSoporte(path: string): Promise<string>;
 }

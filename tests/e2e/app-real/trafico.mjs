@@ -25,7 +25,8 @@ export const LECTURAS_POST = [
   '/auditoria/verificar',
   '/requerimientos/soportes/enlace',
   '/planes/archivos/contenido',
-  '/planes/informes/buscar'
+  '/planes/informes/buscar',
+  '/requerimientos/cierre-orfeo/revision'
 ];
 
 /** Lecturas que la 3.0 pide con `condicional: true` (frontend/src/datos/api/index.ts): si nada cambió, el backend contesta
@@ -71,6 +72,8 @@ const POR_FUNCION = {
   escalar_requerimiento: 'requerimientos',
   corregir_requerimiento: 'requerimientos', // «Corregir» del Super administrador (script 62)
   reabrir_requerimiento: 'requerimientos', // «Reabrir» del Super administrador (script 63)
+  revisar_cierre_orfeo: 'requerimientos', // «Cerrar con ORFEO»: vista previa (script 70)
+  cerrar_con_orfeo: 'requerimientos', // «Cerrar con ORFEO»: cierre sin PDF (script 70)
   registrar_descarga: 'planes',
   'gestion-cuentas': 'cuentas'
 };

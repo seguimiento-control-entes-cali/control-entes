@@ -422,6 +422,31 @@ export function escenario(e: Entrada): Paso[] {
   paso('secA', 'requerimientos.cerrar', 'otra vez, tras reabrir', (d, m) =>
     d.requerimientos.cerrar(R(m, 'reqA', '2026EE00000101'), ORFEO(77), '2026-11-28', pdf('de nuevo'))
   );
+  // Script 70: solo el Super administrador cierra con el radicado ORFEO de respuesta, sin PDF, con motivo
+  const MOTIVO_ORFEO = 'Paridad: respondido en ORFEO, cierre sin PDF';
+  cada('requerimientos.revisarCierreOrfeo', 'el de la dependencia B, con radicado', (d, m) =>
+    d.requerimientos.revisarCierreOrfeo([{ id: de(m, 'reqB'), salida: ORFEO(88) }])
+  );
+  paso(
+    'admin',
+    'requerimientos.revisarCierreOrfeo',
+    'uno que no existe, uno cerrado y uno sin radicado sin nota',
+    (d, m) =>
+      d.requerimientos.revisarCierreOrfeo([
+        { id: NO_EXISTE, salida: ORFEO(89) },
+        { id: de(m, 'reqA'), salida: ORFEO(90) },
+        { id: de(m, 'reqB'), salida: 'SIN_RADICADO' }
+      ])
+  );
+  cada('requerimientos.cerrarConOrfeo', 'sin motivo', (d, m) =>
+    d.requerimientos.cerrarConOrfeo([{ id: de(m, 'reqB'), salida: ORFEO(88) }], ' ')
+  );
+  paso('admin', 'requerimientos.cerrarConOrfeo', 'ORFEO de salida ya usado', (d, m) =>
+    d.requerimientos.cerrarConOrfeo([{ id: de(m, 'reqB'), salida: ORFEO(77) }], MOTIVO_ORFEO)
+  );
+  cada('requerimientos.cerrarConOrfeo', 'el de la dependencia B, con motivo', (d, m) =>
+    d.requerimientos.cerrarConOrfeo([{ id: de(m, 'reqB'), salida: ORFEO(88) }], MOTIVO_ORFEO)
+  );
 
   const fila = (x: number, organismo: string, abierta: boolean): FilaHistorico => ({
     vigencia: 2026,

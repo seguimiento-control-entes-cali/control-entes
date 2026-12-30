@@ -142,6 +142,16 @@ lleva vencido cada uno, una sola vez por fecha límite. Cambia solo la restricci
 `copia_ci_vencido`; no cambia datos ni enciende las dependencias. Requiere el 66 y el 68. Lleva «drop constraint»: se pega
 en el SQL Editor. Va en el 00. Detalle en [docs/backend/SCRIPT_69.md](../docs/backend/SCRIPT_69.md). Sin ejecutar.
 
+El 70 (decisión de Erika del 29 y 30-dic-2026): «Cerrar con ORFEO». La Super administradora (o el SQL Editor y el conector, sin
+usuario, como el 57) cierra uno o varios requerimientos ABIERTOS con el radicado ORFEO de respuesta, SIN PDF, con un motivo
+obligatorio, todo o nada (`revisar_cierre_orfeo` y `cerrar_con_orfeo`). Un ORFEO de entrada se busca en cada número del 2.º
+campo de `hist_key` (puede traer dos separados por « - »). Si se respondió como ANEXO, sin radicado de salida, la línea lleva
+`SIN_RADICADO` y una nota obligatoria: queda `orfeo_salida` nulo y la nota en `cierre_orfeo_nota`. Agrega 5 columnas
+`cierre_orfeo_*` y la guarda `trg_req_z70_cierre_orfeo`, que además rechaza para todos un cerrado sin radicado y sin nota
+(la regla `requerimientos_cierre_ok` del 01 no lo impedía). No cambia datos. Sin «drop»: va con el conector. Lectura previa:
+`consultas/lectura_previa_70.sql`; reversa: `consultas/deshacer_70.sql`. Va en el 00. Detalle en
+[docs/backend/SCRIPT_70.md](../docs/backend/SCRIPT_70.md). Sin ejecutar.
+
 Instalar como está producción, sin el 24 (el 37 va: se ejecutó en producción el 27-dic-2026): `node scripts/generar-instalador.mjs --como-produccion`.
 
 Cómo se ejecutan (regla de las instrucciones del proyecto): primero en `control-entes-prueba`, después en

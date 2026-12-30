@@ -1319,6 +1319,11 @@ export interface Database {
           reabierto_por: string | null;
           reabierto_por_email: string | null;
           reabierto_at: string | null;
+          cierre_orfeo_motivo: string | null;
+          cierre_orfeo_por: string | null;
+          cierre_orfeo_por_email: string | null;
+          cierre_orfeo_at: string | null;
+          cierre_orfeo_nota: string | null;
         };
         Insert: {
           id?: string;
@@ -1346,6 +1351,11 @@ export interface Database {
           reabierto_por?: string | null;
           reabierto_por_email?: string | null;
           reabierto_at?: string | null;
+          cierre_orfeo_motivo?: string | null;
+          cierre_orfeo_por?: string | null;
+          cierre_orfeo_por_email?: string | null;
+          cierre_orfeo_at?: string | null;
+          cierre_orfeo_nota?: string | null;
         };
         Update: {
           id?: string;
@@ -1373,6 +1383,11 @@ export interface Database {
           reabierto_por?: string | null;
           reabierto_por_email?: string | null;
           reabierto_at?: string | null;
+          cierre_orfeo_motivo?: string | null;
+          cierre_orfeo_por?: string | null;
+          cierre_orfeo_por_email?: string | null;
+          cierre_orfeo_at?: string | null;
+          cierre_orfeo_nota?: string | null;
         };
         Relationships: [];
       };
@@ -1474,6 +1489,13 @@ export interface Database {
       cargar_historico: {
         Args: {
           p: Json;
+        };
+        Returns: Json;
+      };
+      cerrar_con_orfeo: {
+        Args: {
+          p_lineas: Json;
+          p_motivo: string;
         };
         Returns: Json;
       };
@@ -1745,6 +1767,12 @@ export interface Database {
           p_cantidad: number;
         };
         Returns: string;
+      };
+      revisar_cierre_orfeo: {
+        Args: {
+          p_lineas: Json;
+        };
+        Returns: Json;
       };
       sembrar_desde_historico: {
         Args: Record<PropertyKey, never>;

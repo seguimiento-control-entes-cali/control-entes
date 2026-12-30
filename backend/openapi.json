@@ -1554,6 +1554,126 @@
         "title": "CargueSia",
         "type": "object"
       },
+      "CerradoConOrfeo": {
+        "properties": {
+          "entrada": {
+            "title": "Entrada",
+            "type": "string"
+          },
+          "fecha": {
+            "title": "Fecha",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "linea": {
+            "title": "Linea",
+            "type": "integer"
+          },
+          "nota": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nota"
+          },
+          "radicado": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Radicado"
+          },
+          "salida": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Salida"
+          },
+          "sin_radicado": {
+            "title": "Sin Radicado",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "linea",
+          "id",
+          "radicado",
+          "entrada",
+          "salida",
+          "sin_radicado",
+          "nota",
+          "fecha"
+        ],
+        "title": "CerradoConOrfeo",
+        "type": "object"
+      },
+      "CierreOrfeoEntrada": {
+        "additionalProperties": false,
+        "description": "Cuerpo de ``cerrarConOrfeo`` (script 70): las líneas y UN motivo para todas.",
+        "properties": {
+          "lineas": {
+            "items": {
+              "$ref": "#/components/schemas/LineaCierreOrfeoEntrada"
+            },
+            "maxItems": 201,
+            "title": "Lineas",
+            "type": "array"
+          },
+          "motivo": {
+            "maxLength": 1200,
+            "title": "Motivo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "lineas",
+          "motivo"
+        ],
+        "title": "CierreOrfeoEntrada",
+        "type": "object"
+      },
+      "CierreOrfeoRespuesta": {
+        "properties": {
+          "cerrados": {
+            "title": "Cerrados",
+            "type": "integer"
+          },
+          "requerimientos": {
+            "items": {
+              "$ref": "#/components/schemas/CerradoConOrfeo"
+            },
+            "title": "Requerimientos",
+            "type": "array"
+          },
+          "sin_radicado": {
+            "title": "Sin Radicado",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cerrados",
+          "sin_radicado",
+          "requerimientos"
+        ],
+        "title": "CierreOrfeoRespuesta",
+        "type": "object"
+      },
       "CierreRespuesta": {
         "description": "``{ hash }`` del contrato (:257).",
         "properties": {
@@ -3830,6 +3950,186 @@
           "huella"
         ],
         "title": "InformeRespuesta",
+        "type": "object"
+      },
+      "LineaCierreOrfeoEntrada": {
+        "additionalProperties": false,
+        "description": "Una línea de «Cerrar con ORFEO» (script 70): el requerimiento por su ORFEO de entrada o por su id, el radicado\nde respuesta y, si se conoce, la fecha de respuesta (AAAA-MM-DD; sin ella, hoy en Colombia). Los formatos los revisa\nla base (``revisar_cierre_orfeo``), que responde por qué no se puede cada línea. Campos desconocidos → 422.",
+        "properties": {
+          "entrada": {
+            "default": "",
+            "maxLength": 60,
+            "title": "Entrada",
+            "type": "string"
+          },
+          "fecha": {
+            "default": "",
+            "maxLength": 20,
+            "title": "Fecha",
+            "type": "string"
+          },
+          "id": {
+            "default": "",
+            "maxLength": 60,
+            "title": "Id",
+            "type": "string"
+          },
+          "nota": {
+            "default": "",
+            "maxLength": 1200,
+            "title": "Nota",
+            "type": "string"
+          },
+          "salida": {
+            "default": "",
+            "maxLength": 60,
+            "title": "Salida",
+            "type": "string"
+          }
+        },
+        "title": "LineaCierreOrfeoEntrada",
+        "type": "object"
+      },
+      "LineaRevisada": {
+        "description": "Una línea de la respuesta de ``revisar_cierre_orfeo`` (mismos nombres que la base y la 3.0).",
+        "properties": {
+          "asunto": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asunto"
+          },
+          "dependencia": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dependencia"
+          },
+          "detalle": {
+            "title": "Detalle",
+            "type": "string"
+          },
+          "ente": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ente"
+          },
+          "entrada": {
+            "title": "Entrada",
+            "type": "string"
+          },
+          "estado": {
+            "title": "Estado",
+            "type": "string"
+          },
+          "fecha": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "linea": {
+            "title": "Linea",
+            "type": "integer"
+          },
+          "nota": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nota"
+          },
+          "radicado": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Radicado"
+          },
+          "salida": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Salida"
+          },
+          "sin_radicado": {
+            "title": "Sin Radicado",
+            "type": "boolean"
+          },
+          "vigencia": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vigencia"
+          }
+        },
+        "required": [
+          "linea",
+          "entrada",
+          "salida",
+          "sin_radicado",
+          "nota",
+          "fecha",
+          "estado",
+          "detalle",
+          "id",
+          "radicado",
+          "vigencia",
+          "ente",
+          "dependencia",
+          "asunto"
+        ],
+        "title": "LineaRevisada",
         "type": "object"
       },
       "MensajeRespuesta": {
@@ -6242,6 +6542,61 @@
           "estado"
         ],
         "title": "RevisionAvanceEntrada",
+        "type": "object"
+      },
+      "RevisionCierreOrfeoEntrada": {
+        "additionalProperties": false,
+        "description": "Cuerpo de ``revisarCierreOrfeo`` (script 70). El tope de 200 líneas lo dice la base con su mensaje; aquí solo un\ntecho de defensa.",
+        "properties": {
+          "lineas": {
+            "items": {
+              "$ref": "#/components/schemas/LineaCierreOrfeoEntrada"
+            },
+            "maxItems": 201,
+            "title": "Lineas",
+            "type": "array"
+          }
+        },
+        "required": [
+          "lineas"
+        ],
+        "title": "RevisionCierreOrfeoEntrada",
+        "type": "object"
+      },
+      "RevisionCierreOrfeoRespuesta": {
+        "properties": {
+          "hoy": {
+            "title": "Hoy",
+            "type": "string"
+          },
+          "lineas": {
+            "items": {
+              "$ref": "#/components/schemas/LineaRevisada"
+            },
+            "title": "Lineas",
+            "type": "array"
+          },
+          "revisadas": {
+            "title": "Revisadas",
+            "type": "integer"
+          },
+          "sin_radicado": {
+            "title": "Sin Radicado",
+            "type": "integer"
+          },
+          "validas": {
+            "title": "Validas",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revisadas",
+          "validas",
+          "sin_radicado",
+          "hoy",
+          "lineas"
+        ],
+        "title": "RevisionCierreOrfeoRespuesta",
         "type": "object"
       },
       "RevisionCruceRespuesta": {
@@ -11205,6 +11560,117 @@
           }
         ],
         "summary": "Registra un requerimiento (admin o enlace)",
+        "tags": [
+          "requerimientos"
+        ]
+      }
+    },
+    "/api/v1/requerimientos/cierre-orfeo": {
+      "post": {
+        "operationId": "cerrar_con_orfeo_api_v1_requerimientos_cierre_orfeo_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CierreOrfeoEntrada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CierreOrfeoRespuesta"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflicto"
+          },
+          "413": {
+            "$ref": "#/components/responses/DemasiadoGrande"
+          },
+          "422": {
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Cierra con el radicado ORFEO de respuesta, sin PDF, con motivo (solo Super administrador; script 70)",
+        "tags": [
+          "requerimientos"
+        ]
+      }
+    },
+    "/api/v1/requerimientos/cierre-orfeo/revision": {
+      "post": {
+        "operationId": "revisar_cierre_orfeo_api_v1_requerimientos_cierre_orfeo_revision_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevisionCierreOrfeoEntrada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevisionCierreOrfeoRespuesta"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "413": {
+            "$ref": "#/components/responses/DemasiadoGrande"
+          },
+          "422": {
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Revisa una lista para «Cerrar con ORFEO», sin cambiar nada (solo Super administrador; script 70)",
         "tags": [
           "requerimientos"
         ]

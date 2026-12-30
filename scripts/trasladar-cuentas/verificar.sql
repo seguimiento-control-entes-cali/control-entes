@@ -18,7 +18,7 @@
 --   pm_informes_avance.created_by (20:234) · pm_planes.created_by (13:39) y suscripcion_registrada_uid (43:123)
 --   pm_motivos.usuario y pm_planes.cierre_por (60: tabla y columna del script 60; verificar.sql requiere el 60)
 --   pm_prorrogas.created_by (20:90) · pm_restauraciones.restaurado_por (20:259) · pm_traslados.created_by (18:25)
---   requerimientos.created_by (01:104), corregido_por (62:89) y reabierto_por (63; verificar.sql requiere el 62 y el 63) · audit_log.usuario (texto: auth.uid()::text o 'sistema', 01:158, :185; 41:116)
+--   requerimientos.created_by (01:104), corregido_por (62:89), reabierto_por (63) y cierre_orfeo_por (70; verificar.sql requiere el 62, el 63 y el 70) · audit_log.usuario (texto: auth.uid()::text o 'sistema', 01:158, :185; 41:116)
 -- Además profiles.id es la llave de auth.users (01:46).
 -- =====================================================================
 with
@@ -45,6 +45,7 @@ autorias (columna, uid) as (
   union all select 'requerimientos.created_by', created_by from public.requerimientos
   union all select 'requerimientos.corregido_por', corregido_por from public.requerimientos
   union all select 'requerimientos.reabierto_por', reabierto_por from public.requerimientos
+  union all select 'requerimientos.cierre_orfeo_por', cierre_orfeo_por from public.requerimientos
   union all select 'audit_log.usuario', usuario::uuid from public.audit_log
              where usuario ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
 ),

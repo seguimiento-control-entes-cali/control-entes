@@ -267,6 +267,27 @@ def validar_reapertura(motivo: str, estado: str) -> str | None:
     return validar_motivo_reapertura(motivo) or (None if estado == "cerrado" else MENSAJE_NO_CERRADO)
 
 
+# Cerrar con el radicado ORFEO de respuesta, sin PDF (script 70; decisión de Erika del 29-dic-2026): mismos límites del
+# motivo que la base (``cerrar_con_orfeo``) y la 3.0 (``validarMotivoCierreOrfeo``,
+# frontend/src/dominio/cierre-orfeo.ts).
+# Qué se puede cerrar y por qué no lo decide la base (``revisar_cierre_orfeo``): aquí solo se revisa el motivo antes de
+# escribir, como la pantalla.
+MENSAJE_MOTIVO_CIERRE_ORFEO: Final = "Escriba el motivo del cierre con ORFEO (mínimo 10 caracteres)."
+MENSAJE_MOTIVO_CIERRE_ORFEO_LARGO: Final = "El motivo del cierre con ORFEO admite hasta 1000 caracteres."
+MAXIMO_LINEAS_ORFEO: Final = 200
+
+
+def validar_motivo_cierre_orfeo(motivo: str) -> str | None:
+    """``validarMotivoCierreOrfeo`` de la 3.0 (mismo texto): el motivo, sin contar los espacios de los lados, de 10 a
+    1000 caracteres."""
+    m = motivo.strip()
+    if len(m) < MOTIVO_MINIMO:
+        return MENSAJE_MOTIVO_CIERRE_ORFEO
+    if len(m) > MOTIVO_MAXIMO:
+        return MENSAJE_MOTIVO_CIERRE_ORFEO_LARGO
+    return None
+
+
 class RepositorioRequerimientos(Protocol):
     async def lista(self, vigencia: int) -> list[Requerimiento]: ...
 
@@ -295,6 +316,14 @@ class RepositorioRequerimientos(Protocol):
 
     async def reabrir(self, requerimiento_id: str, motivo: str) -> None:
         """``reabrir_requerimiento`` (script 63). Si la base lo rechaza, lanza un error de negocio."""
+        ...
+
+    async def revisar_cierre_orfeo(self, lineas: list[dict[str, str]]) -> dict[str, object]:
+        """``revisar_cierre_orfeo`` (script 70, solo lee): el resultado de la base tal cual."""
+        ...
+
+    async def cerrar_con_orfeo(self, lineas: list[dict[str, str]], motivo: str) -> dict[str, object]:
+        """``cerrar_con_orfeo`` (script 70, todo o nada). Si la base lo rechaza, lanza un error de negocio."""
         ...
 
 

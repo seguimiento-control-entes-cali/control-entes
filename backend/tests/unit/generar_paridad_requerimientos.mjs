@@ -30,9 +30,9 @@ async function cargarEsbuild() {
 
 const esbuild = await cargarEsbuild();
 const entrada = `
-import { rutaSoporte, validarNuevo, validarCarga, validarCorreccion, validarReapertura } from ${JSON.stringify(path.join(DOMINIO, 'requerimientos.ts'))};
+import { rutaSoporte, validarNuevo, validarCarga, validarCorreccion, validarReapertura, validarMotivoCierreOrfeo } from ${JSON.stringify(path.join(DOMINIO, 'requerimientos.ts'))};
 import { formatoCorto } from ${JSON.stringify(path.join(DOMINIO, 'fechas.ts'))};
-export { rutaSoporte, validarNuevo, validarCarga, validarCorreccion, validarReapertura, formatoCorto };
+export { rutaSoporte, validarNuevo, validarCarga, validarCorreccion, validarReapertura, validarMotivoCierreOrfeo, formatoCorto };
 `;
 const salida = await esbuild.build({
   stdin: { contents: entrada, resolveDir: DOMINIO, loader: 'ts' },
@@ -216,6 +216,18 @@ const reaperturas = [
   ['x'.repeat(1001), 'abierto']
 ].map(([motivo, estado]) => ({ motivo, estado, error: m.validarReapertura(motivo, { estado }) }));
 
+// 5b. validarMotivoCierreOrfeo (script 70): solo el motivo.
+const motivosOrfeo = [
+  'La respuesta ya está radicada en ORFEO',
+  '',
+  '   corto   ',
+  '123456789',
+  '1234567890',
+  'x'.repeat(1000),
+  '  ' + 'x'.repeat(1000) + '  ',
+  'x'.repeat(1001)
+].map(motivo => ({ motivo, error: m.validarMotivoCierreOrfeo(motivo) }));
+
 // 6. formatoCorto.
 const fechas = ['2026-10-01', '2026-12-31T23:59:59Z', '', '1999-01-02'].map(f => ({ f, corta: m.formatoCorto(f) }));
 
@@ -223,5 +235,5 @@ const fuentes = Object.fromEntries(
   FUENTES.map(n => [`frontend/src/dominio/${n}`, huella(fs.readFileSync(path.join(DOMINIO, n), 'utf8'))])
 );
 const destino = path.join(AQUI, 'paridad_requerimientos.json');
-fs.writeFileSync(destino, JSON.stringify({ fuentes, rutas, nuevos, cargas, correcciones, reaperturas, fechas }, null, 2) + '\n');
+fs.writeFileSync(destino, JSON.stringify({ fuentes, rutas, nuevos, cargas, correcciones, reaperturas, motivosOrfeo, fechas }, null, 2) + '\n');
 console.log('Escrito ' + path.relative(RAIZ, destino));

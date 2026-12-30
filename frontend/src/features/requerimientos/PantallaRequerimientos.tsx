@@ -23,6 +23,7 @@ import { abrirEnlaceEnPestana } from '../../shared/lib';
 import { Aviso, Icono, Modal, useAvisos } from '../../shared/ui';
 import { CorregirRequerimiento } from './Corregir';
 import { ReabrirRequerimiento } from './Reabrir';
+import { CerrarConOrfeo } from './CerrarConOrfeo';
 import { useDatos } from '../sesion/contexto';
 import {
   AvisoAbiertosOtrasVigencias,
@@ -88,6 +89,7 @@ export function Detalle({
   registrar,
   corregir,
   reabrir,
+  cerrarOrfeo,
   ente,
   dep,
   perfil
@@ -101,6 +103,8 @@ export function Detalle({
   corregir?: () => void;
   /** Solo para el Super administrador (script 63): abre «Reabrir requerimiento» si está cerrado. */
   reabrir?: () => void;
+  /** Solo para el Super administrador (script 70): cierra este abierto con el radicado ORFEO, sin PDF. */
+  cerrarOrfeo?: () => void;
   ente?: Ente;
   dep?: Dependencia;
   perfil: Perfil;
@@ -169,6 +173,16 @@ export function Detalle({
               onClick={reabrir}
             >
               <Icono nombre="fa-rotate-left" /> Reabrir
+            </button>
+          )}
+          {cerrarOrfeo && r.estado === 'abierto' && (
+            <button
+              type="button"
+              className="btn"
+              title="Cierra con el radicado de respuesta que ya está en ORFEO, sin subir el PDF; pide el motivo"
+              onClick={cerrarOrfeo}
+            >
+              <Icono nombre="fa-file-circle-check" /> Cerrar con radicado ORFEO (sin PDF)
             </button>
           )}
           {r.estado === 'abierto' && cierra && (
@@ -427,6 +441,8 @@ export function PantallaRequerimientos({ perfil, demo = false }: { perfil: Perfi
   const [nuevo, setNuevo] = useState(false);
   const [corrigiendo, setCorrigiendo] = useState<RequerimientoVivo | null>(null);
   const [reabriendo, setReabriendo] = useState<RequerimientoVivo | null>(null);
+  // «Cerrar con ORFEO» (script 70): null = cerrado; 'lista' = la lista pegada; un requerimiento = solo ese
+  const [cierreOrfeo, setCierreOrfeo] = useState<RequerimientoVivo | 'lista' | null>(null);
   if (cargando) return <p className="cargando">Cargando los requerimientos…</p>;
   if (error) return <Aviso>No se pudieron cargar los requerimientos: {error.message}</Aviso>;
   const lista = filtrarRequerimientos(vivos, f);
@@ -483,6 +499,16 @@ export function PantallaRequerimientos({ perfil, demo = false }: { perfil: Perfi
             </option>
           ))}
         </select>
+        {perfil.rol === 'admin' && (
+          <button
+            type="button"
+            className="btn"
+            title="Cierra varios requerimientos con el radicado de respuesta de ORFEO, sin PDF"
+            onClick={() => setCierreOrfeo('lista')}
+          >
+            <Icono nombre="fa-file-circle-check" /> Cerrar con ORFEO
+          </button>
+        )}
         {PUEDE_REGISTRAR.includes(perfil.rol) && (
           <button type="button" className="btn primary" onClick={() => setNuevo(true)}>
             <Icono nombre="fa-plus" /> Nuevo
@@ -597,6 +623,14 @@ export function PantallaRequerimientos({ perfil, demo = false }: { perfil: Perfi
                 }
               : undefined
           }
+          cerrarOrfeo={
+            perfil.rol === 'admin'
+              ? () => {
+                  setCierreOrfeo(detalle);
+                  setDetalle(null);
+                }
+              : undefined
+          }
           ente={entes.find(e => e.id === detalle.ente_id)}
           dep={deps.find(d => d.id === detalle.dependencia_id)}
           perfil={perfil}
@@ -616,6 +650,13 @@ export function PantallaRequerimientos({ perfil, demo = false }: { perfil: Perfi
           r={reabriendo}
           alCerrar={() => setReabriendo(null)}
           alGuardar={() => setReabriendo(null)}
+        />
+      )}
+      {cierreOrfeo && (
+        <CerrarConOrfeo
+          r={cierreOrfeo === 'lista' ? undefined : cierreOrfeo}
+          alCerrar={() => setCierreOrfeo(null)}
+          alGuardar={() => setCierreOrfeo(null)}
         />
       )}
       {nuevo && (

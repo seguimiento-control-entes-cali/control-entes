@@ -265,6 +265,22 @@ export function validarReapertura(motivo: string, antes: Pick<Requerimiento, 'es
   return null;
 }
 
+// ---------- Cerrar con el radicado ORFEO de respuesta, sin PDF (script 70; decisión de Erika del 29-dic-2026) ----------
+/** Límites del motivo: los mismos de la base (cerrar_con_orfeo, supabase/70_cerrar_con_radicado_orfeo.sql). */
+export const MOTIVO_CIERRE_ORFEO = { minimo: 10, maximo: 1000 } as const;
+/**
+ * Motivo de «Cerrar con ORFEO» (sin contar los espacios de los lados). El backend lo repite con los mismos textos
+ * (validar_motivo_cierre_orfeo en backend/…/requerimientos/dominio/modelos.py). Devuelve el error o null.
+ */
+export function validarMotivoCierreOrfeo(motivo: string): string | null {
+  const m = motivo.trim();
+  if (m.length < MOTIVO_CIERRE_ORFEO.minimo)
+    return 'Escriba el motivo del cierre con ORFEO (mínimo 10 caracteres).';
+  if (m.length > MOTIVO_CIERRE_ORFEO.maximo)
+    return 'El motivo del cierre con ORFEO admite hasta 1000 caracteres.';
+  return null;
+}
+
 // ---------- Cargar respuesta ORFEO (vCarga) ----------
 /** Búsqueda del caso en la carga ORFEO (sin tildes ni mayúsculas, como nrmTxt de la 2.x). */
 export const coincideCaso = (r: RequerimientoVivo, q: string) => {
