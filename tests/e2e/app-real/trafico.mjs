@@ -25,7 +25,8 @@ export const LECTURAS_POST = [
   '/auditoria/verificar',
   '/requerimientos/soportes/enlace',
   '/planes/archivos/contenido',
-  '/planes/informes/buscar'
+  '/planes/informes/buscar',
+  '/requerimientos/cierre-orfeo/revision'
 ];
 
 /** Lecturas que la 3.0 pide con `condicional: true` (frontend/src/datos/api/index.ts): si nada cambió, el backend contesta

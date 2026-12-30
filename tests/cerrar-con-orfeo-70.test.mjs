@@ -554,7 +554,8 @@ for (const completa of [false, true]) {
     CERRAR('sql', [{ entrada: ENT(1010), salida: 'SIN_RADICADO', nota: NOTA }]),
     LEER(`select concat_ws('|', count(*), max((detalle ->> 'sin_radicado')::int)) as v from public.eventos_sistema where origen = 'script-70'`),
     LEER(`select (select count(*) from (select id, prev_hash, lag(hash) over (order by id) as ant from public.audit_log) x
-                   where x.ant is not null and x.prev_hash <> x.ant)::int as v`)
+                   where x.ant is not null and x.prev_hash <> x.ant)::int as v`),
+    REVISAR('admin', [{ entrada: ENT(1004), salida: '123456789' }, { entrada: ENT(1004), salida: '1'.repeat(21) }])
   ]);
   const rev = res(ra[0]);
   eq(rev?.lineas.map(l => l.estado), ['lista', 'nota_faltante', 'nota_faltante', 'lista', 'nota_faltante'],
@@ -568,6 +569,8 @@ for (const completa of [false, true]) {
   eq(res(ra[3]), `cerrado|nulo|t|-|${NOTA}|t`, 'sin radicado: cerrado, ORFEO de salida nulo, fecha de hoy, sin PDF, nota y motivo');
   eq(res(ra[4]), 2, 'sin radicado: la nota de cada una de las dos líneas queda en la auditoría');
   eq(res(ra[5]), 'nula', 'con radicado y sin nota: la columna nota queda vacía');
+  eq(res(ra[ra.length - 1])?.lineas.map(l => l.estado), ['salida_mal_escrita', 'salida_mal_escrita'],
+    'el radicado de respuesta debe tener de 10 a 20 dígitos (9 o 21 dígitos no sirven)');
   contiene(res(ra[6]), '«Cerrar con ORFEO»', 'sin radicado: la nota no se escribe a mano por la API');
   contiene(res(ra[7]), 'debe tener la nota del cierre', 'sin radicado: ni siquiera desde el SQL Editor se cierra sin radicado y sin nota (la regla 01 no lo impedía)');
   eq(res(ra[8]), 1, 'sin radicado: desde el SQL Editor, con nota, la base lo acepta');
