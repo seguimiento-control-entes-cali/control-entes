@@ -448,6 +448,13 @@ const leer = f => fs.readFileSync(path.join(RAIZ, f), 'utf8');
       assert.strictEqual(R.excluidaDeCopiaCi(nom), true, nom), ok();
     for (const nom of ['Secretaría de Salud', 'Departamento Administrativo de Control Interno', 'Secretaría de Gobierno', '', null, undefined])
       assert.strictEqual(R.excluidaDeCopiaCi(nom), false, String(nom)), ok();
+    // Validación del PR #283: con los 30 nombres de supabase/02_seed.sql:18-47 solo se excluye la Oficina Privada; un nombre
+    // que diga solo «Privada» (sin «Secretaría») NO se excluye: ante la duda, Control Interno recibe la copia
+    const seed = leer('supabase/02_seed.sql').split('\n').slice(17, 47).map(l => (l.match(/\('([^']+)'\)/) || [])[1]);
+    assert.strictEqual(seed.filter(Boolean).length, 30); ok();
+    assert.deepStrictEqual(seed.filter(R.excluidaDeCopiaCi), ['Oficina de la Secretaría Privada y Despacho del Alcalde']); ok();
+    for (const nom of ['Privada', 'privada', 'Oficina Privada', 'Despacho del Alcalde'])
+      assert.strictEqual(R.excluidaDeCopiaCi(nom), false, nom), ok();
     const deps = new Map([[10, { nombre: 'Secretaría Uno' }], [77, { nombre: 'Oficina de la Secretaría Privada y Despacho del Alcalde' }]]);
     const l = [req('p-prev', '2026-12-31', { dependencia_id: 77 }), req('p-venc', '2026-12-28', { dependencia_id: 77 }),
       req('u-prev', '2026-12-31'), req('u-venc', '2026-12-28'), req('s-venc', '2026-12-23', { dependencia_id: null })];
