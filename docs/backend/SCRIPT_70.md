@@ -135,8 +135,9 @@ Se ejecutó el cuerpo del script (líneas 63 a 469 de main 944ec57; sin el encab
   Después: 6 requerimientos, 1 abierto, 0 cerrados con ORFEO, auditoría 1819, 0 eventos, 0 eslabones rotos.
 - **Producción.** Lectura previa: «antes del 70», guardas en true, 170 requerimientos (170 abiertos), 0 cerrados,
   0 sin radicado, auditoría 616, 0 eslabones rotos. El 70 → 6/6 true. Después: los mismos conteos (no cambió datos).
-- **Lista real (fuera del repositorio, `datos_privados/`):** 68 líneas (64 con radicado + 4 respondidas como anexo),
-  cada una con la fecha de la respuesta que muestra ORFEO. La revisión dio 66 «lista» y 2 `fecha_invalida` (fecha
+- **Lista real (fuera del repositorio, `datos_privados/`):** 68 líneas (64 con radicado + 4 respondidas como anexo).
+  En la revisión, cada línea llevó la fecha de la respuesta que muestra ORFEO (el archivo de la lista no trae la
+  fecha de las 64 con radicado). La revisión dio 66 «lista» y 2 `fecha_invalida` (fecha
   de la respuesta anterior a la fecha de recibo de la app):
   - una se dejó por fuera: el documento de ORFEO se llama «primer requerimiento» y es anterior a la entrada, así
     que puede no ser la respuesta. Queda para que la revise Erika;
@@ -149,8 +150,8 @@ Se ejecutó el cuerpo del script (líneas 63 a 469 de main 944ec57; sin el encab
 
 ## Por verificar
 
-- En Supabase real: que el SQL Editor y el conector lleguen con `current_setting('role')` distinto de `authenticated` y `anon`
-  (si no, «Sin sesión»).
+- En Supabase real: el modo sin usuario desde el SQL Editor (con el conector ya se comprobó el 30-dic-2026, sección
+  «Ejecución»).
 - Un mismo radicado de respuesta que contesta dos entradas lo bloquea la regla única `requerimientos_orfeo_unq` (01:109): una
   de las dos se cierra con otro radicado o como `SIN_RADICADO` con nota.
 - El caso real de Bienestar Social con Bienes y Servicios (dos filas con el mismo ORFEO de entrada): sale `ambiguo` si las dos
@@ -170,4 +171,4 @@ Se ejecutó el cuerpo del script (líneas 63 a 469 de main 944ec57; sin el encab
 - Validado por otro agente (VALIDACION_PR_288.md) y ejecutado el 30-dic-2026 en prueba y producción (sección «Ejecución»).
 - Tope por llamado: 200 líneas (en la base, la 3.0 y el backend). Con 200, el cuerpo más grande de estas rutas (unos
   293 KB, solo ASCII) queda por debajo del de `PUT /api/v1/planes/{plan_id}`, y el tope de 2 MiB del backend lo cubre
-  aunque todo el texto lleve tildes (DISENO_BACKEND §22.2). La lista real tiene 64.
+  aunque todo el texto lleve tildes (DISENO_BACKEND §22.2). La lista real tiene 68 líneas.
