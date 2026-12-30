@@ -121,3 +121,13 @@ cualquier cambio a esos requerimientos hasta que tengan nota.
   están abiertas.
 - Corregir de raíz la regla `requerimientos_cierre_ok` (`orfeo_salida is not null and …`) exige un script aparte con «drop
   constraint», que se pega en el SQL Editor. La guarda del 70 ya cubre el caso mientras tanto.
+
+## Huellas y pruebas (implementador, 30-dic-2026)
+
+- md5 de los archivos tal como están en Git (saltos LF, sin BOM): `70_cerrar_con_radicado_orfeo.sql` ace1e709552ad6b880b266c7811baa8f,
+  `consultas/lectura_previa_70.sql` aab0b347ef153083f9d75a35bfdf941d, `consultas/deshacer_70.sql` e171806b2984670e84cf18889a73cd91.
+  Si un editor guarda el archivo con CRLF o BOM, la huella cambia: compárela sin ellos.
+- `tests/cerrar-con-orfeo-70.test.mjs`: 257 verificaciones en PGlite. Con `CE_PROBAR_COMO=antes` falla, como debe.
+- Mutaciones del script (programa del implementador, fuera del repositorio): 22 de 23 detectadas. La que no se detecta (no
+  revisar «salida repetida» en las líneas SIN_RADICADO) es equivalente: esas líneas nunca entran en la lista de salidas.
+- Sin ejecutar en Supabase (ni prueba ni producción). Lo valida otro agente antes.
