@@ -153,7 +153,8 @@ campo de `hist_key` (puede traer dos separados por « - »). Si se respondió co
 [docs/backend/SCRIPT_70.md](../docs/backend/SCRIPT_70.md). Sin ejecutar.
 
 El 71 (pedido de Erika del 30-dic-2026): «Conectar con ORFEO». Tabla `orfeo_solicitudes` (cola de revisiones de ORFEO,
-una sola activa a la vez, con auditoría; NO va en la copia diaria: su historia queda en `audit_log`). El Super
+una sola activa a la vez, con auditoría; entra en la copia diaria: `respaldo_lote` del 66 con la tabla nueva, y después se
+vuelve a desplegar la función `respaldo`). El Super
 administrador con su código y Control Interno la piden desde el Centro de mando (`solicitar_revision_orfeo`); el asistente
 la toma y la termina SIN USUARIO, desde el SQL Editor o el conector (`tomar_solicitud_orfeo` y
 `terminar_solicitud_orfeo`, solo service_role y sin usuario). Además abre «Cerrar con ORFEO» del 70 a Control Interno

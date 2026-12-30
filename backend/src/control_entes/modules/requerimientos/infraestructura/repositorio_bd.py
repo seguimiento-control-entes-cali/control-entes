@@ -83,10 +83,10 @@ _SQL_REABRIR: Final = "select public.reabrir_requerimiento($1, $2)"
 _SQL_REVISAR_ORFEO: Final = "select public.revisar_cierre_orfeo($1::jsonb)::text as resultado"
 _SQL_CERRAR_ORFEO: Final = "select public.cerrar_con_orfeo($1::jsonb, $2)::text as resultado"
 # Script 71: «Conectar con ORFEO». La última solicitud se lee con la política de la tabla (admin y control interno);
-# to_json da los mismos textos de fecha que PostgREST.
+# to_jsonb (en la lista blanca de core/sql_permitido.py) da los mismos textos de fecha que PostgREST.
 _SQL_SOLICITAR_ORFEO: Final = "select public.solicitar_revision_orfeo()::text as resultado"
 _SQL_ULTIMA_SOLICITUD_ORFEO: Final = (
-    "select to_json(s)::text as resultado from public.orfeo_solicitudes s order by s.id desc limit 1"
+    "select to_jsonb(s)::text as resultado from public.orfeo_solicitudes s order by s.id desc limit 1"
 )
 
 

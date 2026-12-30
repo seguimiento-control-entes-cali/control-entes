@@ -194,7 +194,7 @@ const previa = d => ejecutarYVerificar(d, leerConsulta('lectura_previa_56.sql'))
 // El 60 amplía respaldo_lote (pm_motivos): el 56 se prueba tal cual sobre una base con el 56 y sin el 60, con los mismos datos
 await db.close();
 db = await abrirPglite('base con el 56 y sin el 60');
-await db.exec(instaladorSin(['60', '66', '68', '69'])); // sin el 60, el 66 no amplía la copia: se quita también
+await db.exec(instaladorSin(['60', '66', '68', '69', '71'])); // sin el 60, ni el 66 ni el 71 amplían la copia: se quitan también
 await poblar(db);
 const TODO = { lote_del_56: true, service_role_puede: true, usuarios_no_pueden: true, ninguna_tabla_fuera: true };
 eq(await previa(db), { estado_lote: 'con el 56', descargas_existe: true, fuera_de_la_copia: null }, 'lectura previa con el 56 puesto');
@@ -208,7 +208,7 @@ eq((await uno(db, `select md5(prosrc) = (select $1) as igual from pg_proc where 
   const { cuerpo, bytes } = await copiar(db);
   eq([cuerpo.ok, cuerpo.conteo.descargas, cuerpo.conteo.audit_log], [true, 0, C0.filas], 'función nueva sin el 56: la copia diaria se hace igual');
   const e = (await db.query(`select nivel, mensaje from public.eventos_sistema where mensaje like 'Copia SIN%'`)).rows;
-  eq(e, [{ nivel: 'aviso', mensaje: 'Copia SIN descargas, pm_motivos, req_avisos: falta ejecutar supabase/56_copia_incluye_descargas.sql y supabase/60_motivo_cierre_y_eliminacion.sql y supabase/66_avisos_requerimientos.sql' }], 'y deja un aviso en Salud del sistema (con el script de cada tabla)');
+  eq(e, [{ nivel: 'aviso', mensaje: 'Copia SIN descargas, pm_motivos, req_avisos, orfeo_solicitudes: falta ejecutar supabase/56_copia_incluye_descargas.sql y supabase/60_motivo_cierre_y_eliminacion.sql y supabase/66_avisos_requerimientos.sql y supabase/71_conectar_con_orfeo.sql' }], 'y deja un aviso en Salud del sistema (con el script de cada tabla)');
   eq('descargas' in JSON.parse(zlib.gunzipSync(bytes)).tablas_texto, false, 'la copia no dice traer una tabla que no trae');
 }
 await db.exec(`do $$ begin execute replace(pg_get_functiondef('public.respaldo_lote(text,text,integer,integer)'::regprocedure), 'not between 1 and 5000', 'not between 1 and 9000'); end $$;`);
@@ -221,7 +221,7 @@ await db.close();
 // 5. Base sin la tabla (sin el 53)
 // ---------------------------------------------------------------------------------------------------------------------
 db = await abrirPglite('base sin el 53');
-await db.exec(instaladorSin(['53', '60', '66', '68', '69'])); // el 60 pide la respaldo_lote del 56 y la cambia (y el 66, la del 60)
+await db.exec(instaladorSin(['53', '60', '66', '68', '69', '71'])); // el 60 pide la respaldo_lote del 56 y la cambia (y el 66, la del 60)
 eq(await previa(db), { estado_lote: 'con el 56', descargas_existe: false, fuera_de_la_copia: null }, 'el 56 se instala aunque no exista descargas');
 await db.query('insert into auth.users (id, email) values ($1, $2)', [ADMIN, 'admin.ficticio@cali.gov.co']);
 {
@@ -230,7 +230,7 @@ await db.query('insert into auth.users (id, email) values ($1, $2)', [ADMIN, 'ad
   eq(await restaurar(db, aSql(bytes)), [], 'y se restaura en esa base');
 }
 const antes = await huellas(db);
-await assert.rejects(db.exec(aSql(zlib.gzipSync(JSON.stringify(copiaSinCifrar)))), /le faltan tablas que vienen en la copia: descargas, pm_motivos, req_avisos\..*No se cambió nada/); n++;
+await assert.rejects(db.exec(aSql(zlib.gzipSync(JSON.stringify(copiaSinCifrar)))), /le faltan tablas que vienen en la copia: descargas, pm_motivos, req_avisos, orfeo_solicitudes\..*No se cambió nada/); n++;
 await db.exec('rollback;');
 eq(await huellas(db), antes, 'restaurar una copia con descargas en una base sin la tabla se detiene sin cambiar nada');
 await db.close();
@@ -240,7 +240,7 @@ await db.close();
 // ---------------------------------------------------------------------------------------------------------------------
 // 7a. Producción antes del 43 y sin el 24: sus copias no traen columnas que hoy son obligatorias (pm_planes.suscrito_nombre, config.avisos_activo…)
 const vieja = await abrirPglite('producción antes del 43');
-await vieja.exec(instaladorSin(['24', '37', '43', '50', '51', '52', '53', '54', '55', '56', '60', '66', '68', '69']));
+await vieja.exec(instaladorSin(['24', '37', '43', '50', '51', '52', '53', '54', '55', '56', '60', '66', '68', '69', '71']));
 await vieja.exec(fs.readFileSync(path.join(RAIZ, 'tests', 'sql', 'datos_ficticios_respaldo.sql'), 'utf8'));
 await vieja.query('insert into auth.users (id, email) values ($1, $2)', [ADMIN, 'admin.ficticio@cali.gov.co']);
 const CV = await cadena(vieja);
@@ -253,7 +253,7 @@ for (const [donde, texto] of [['completa', leerScript('00_instalar_todo.sql')], 
   await db.exec('set session_replication_role = replica');
   await db.query("insert into public.descargas (deposito, ruta, usuario) values ('soportes', 'prueba/x.pdf', $1)", [ADMIN]);
   await db.exec('reset session_replication_role');
-  eq((await restaurar(db, aSql(bytesVieja, FRASE))).map(a => a.replace(/pm_avisos, |, pm_avisos/, '')), ['WARNING: La copia no trae estas tablas y quedan como estaban: descargas, pm_motivos, req_avisos'], donde + ': se restaura la copia de antes del 43');
+  eq((await restaurar(db, aSql(bytesVieja, FRASE))).map(a => a.replace(/pm_avisos, |, pm_avisos/, '')), ['WARNING: La copia no trae estas tablas y quedan como estaban: descargas, orfeo_solicitudes, pm_motivos, req_avisos'], donde + ': se restaura la copia de antes del 43');
   eq(await cadena(db), CV, donde + ': la cadena de auditoría queda igual e íntegra');
   eq(await uno(db, 'select (select count(*)::int from public.pm_planes where suscrito_nombre is null) as nulos, (select count(*)::int from public.profiles where id = $1) as perfil, (select count(*)::int from public.descargas) as descargas', [ADMIN]), { nulos: 0, perfil: 1, descargas: 1 }, donde + ': las columnas nuevas toman su valor por defecto');
   eq((await uno(db, "select current_setting('session_replication_role') as r, (select count(*)::int from pg_trigger where not tgisinternal and tgenabled <> 'O') as apagados")), { r: 'origin', apagados: 0 }, donde + ': los disparadores quedan encendidos');
@@ -263,10 +263,10 @@ for (const [donde, texto] of [['completa', leerScript('00_instalar_todo.sql')], 
 {
   const hoy = await uno(vieja, 'select count(*)::int as c from public.audit_log');
   const sinTabla = structuredClone(copiaSinCifrar);
-  delete sinTabla.tablas_texto.descargas; delete sinTabla.tablas_texto.pm_avisos; delete sinTabla.tablas_texto.pm_motivos; delete sinTabla.tablas_texto.req_avisos;
+  delete sinTabla.tablas_texto.descargas; delete sinTabla.tablas_texto.pm_avisos; delete sinTabla.tablas_texto.pm_motivos; delete sinTabla.tablas_texto.req_avisos; delete sinTabla.tablas_texto.orfeo_solicitudes;
   // Como la función real cuando la tabla no existe: sin datos y sin conteo (o conteo 0). Con conteo > 0 y sin datos,
   // restaurar-respaldo.mjs la trata como copia dañada y se detiene (tests/restaurar-copia-danada.test.mjs)
-  delete sinTabla.conteo.descargas; delete sinTabla.conteo.pm_avisos; delete sinTabla.conteo.pm_motivos; delete sinTabla.conteo.req_avisos;
+  delete sinTabla.conteo.descargas; delete sinTabla.conteo.pm_avisos; delete sinTabla.conteo.pm_motivos; delete sinTabla.conteo.req_avisos; delete sinTabla.conteo.orfeo_solicitudes;
   const gz = zlib.gzipSync(JSON.stringify(sinTabla));
   await assert.rejects(vieja.exec(aSql(gz)), /le faltan columnas que vienen en la copia: .*pm_planes\.suscrito_nombre.*No se cambió nada/); n++;
   await vieja.exec('rollback;');
@@ -287,7 +287,7 @@ await vieja.close();
 // ---------------------------------------------------------------------------------------------------------------------
 {
   const d = await abrirPglite('producción con el 55');
-  await d.exec(instaladorSin(['24', '37', '56', '60', '66', '68', '69'])); // el 60 va después del 56 (y el 66 después del 60)
+  await d.exec(instaladorSin(['24', '37', '56', '60', '66', '68', '69', '71'])); // el 60 va después del 56 (y el 66 después del 60)
   const quien = async () => Object.fromEntries((await d.query(`select r, has_function_privilege(r, 'public.respaldo_lote(text, text, integer, integer)', 'execute') as p from unnest(array['anon', 'authenticated', 'service_role']) r`)).rows.map(x => [x.r, x.p]));
   // Con el 55, una función nueva nace sin ejecución para anon ni authenticated
   await d.exec("begin; create function public.nueva_56() returns int language sql as 'select 1'");
@@ -304,7 +304,7 @@ await vieja.close();
   await d.exec('reset role');
   const { cuerpo } = await copiar(d, FRASE);
   eq([cuerpo.cifrada, (await uno(d, "select count(*)::int as c from public.eventos_sistema where mensaje like 'Copia SIN%'")).c], [true, 2], 'con el 56 ya no falta descargas: el aviso nuevo es solo el del 60 y el 66 (pm_motivos y req_avisos)');
-  eq((await uno(d, "select mensaje from public.eventos_sistema where mensaje like 'Copia SIN%' order by id desc limit 1")).mensaje, 'Copia SIN pm_motivos, req_avisos: falta ejecutar supabase/60_motivo_cierre_y_eliminacion.sql y supabase/66_avisos_requerimientos.sql', 'y nombra el script que falta');
+  eq((await uno(d, "select mensaje from public.eventos_sistema where mensaje like 'Copia SIN%' order by id desc limit 1")).mensaje, 'Copia SIN pm_motivos, req_avisos, orfeo_solicitudes: falta ejecutar supabase/60_motivo_cierre_y_eliminacion.sql y supabase/66_avisos_requerimientos.sql y supabase/71_conectar_con_orfeo.sql', 'y nombra el script que falta');
   await d.close();
 }
 

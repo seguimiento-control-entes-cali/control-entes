@@ -17,6 +17,7 @@
 --   pm_avances.reportado_por y revisado_por (13:98, :100) · pm_hallazgos.formulacion_enviado_uid (40:88)
 --   pm_informes_avance.created_by (20:234) · pm_planes.created_by (13:39) y suscripcion_registrada_uid (43:123)
 --   pm_motivos.usuario y pm_planes.cierre_por (60: tabla y columna del script 60; verificar.sql requiere el 60)
+--   orfeo_solicitudes.pedido_por (71: quien pidió la revisión de ORFEO; verificar.sql requiere el 71)
 --   pm_prorrogas.created_by (20:90) · pm_restauraciones.restaurado_por (20:259) · pm_traslados.created_by (18:25)
 --   requerimientos.created_by (01:104), corregido_por (62:89), reabierto_por (63) y cierre_orfeo_por (70; verificar.sql requiere el 62, el 63 y el 70) · audit_log.usuario (texto: auth.uid()::text o 'sistema', 01:158, :185; 41:116)
 -- Además profiles.id es la llave de auth.users (01:46).
@@ -39,6 +40,7 @@ autorias (columna, uid) as (
   union all select 'pm_planes.suscripcion_registrada_uid', suscripcion_registrada_uid from public.pm_planes
   union all select 'pm_motivos.usuario', usuario from public.pm_motivos
   union all select 'pm_planes.cierre_por', cierre_por from public.pm_planes
+  union all select 'orfeo_solicitudes.pedido_por', pedido_por from public.orfeo_solicitudes
   union all select 'pm_prorrogas.created_by', created_by from public.pm_prorrogas
   union all select 'pm_restauraciones.restaurado_por', restaurado_por from public.pm_restauraciones
   union all select 'pm_traslados.created_by', created_by from public.pm_traslados

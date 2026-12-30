@@ -148,16 +148,22 @@ for (const completa of [false, true]) {
   // 1. Lectura previa, script y repetición
   const l0 = (await d.exec(LECTURA)).at(-1).rows[0];
   eq([l0.estado, l0.funciones_70, l0.cierre_orfeo_huella, l0.tabla_solicitudes, Number(l0.solicitudes), Number(l0.activas),
-    l0.guarda_del_70, Number(l0.abiertos), Number(l0.eslabones_rotos)],
-  ['antes del 71', true, 'la del 70', false, 0, 0, true, 4, 0], `${nombre}: lectura previa antes`);
+    l0.guarda_del_70, l0.copia, Number(l0.abiertos), Number(l0.eslabones_rotos)],
+  ['antes del 71', true, 'la del 70', false, 0, 0, true, 'la del 66', 4, 0], `${nombre}: lectura previa antes`);
+  contiene(await d.query(`select public.respaldo_lote('orfeo_solicitudes', 'id', 0, 10)`).then(() => '', e => e.message), 'no hace parte de la copia',
+    `${nombre}: antes del 71 la copia no admite orfeo_solicitudes`);
   const v = (await d.exec(SCRIPT)).at(-1).rows[0];
-  ok(Object.values(booleanos(v)).length === 8 && Object.values(booleanos(v)).every(x => x === true),
-    `${nombre}: las 8 columnas de la verificación en true (${JSON.stringify(v)})`);
+  ok(Object.values(booleanos(v)).length === 9 && Object.values(booleanos(v)).every(x => x === true),
+    `${nombre}: las 9 columnas de la verificación en true (${JSON.stringify(v)})`);
   const v2 = (await d.exec(SCRIPT)).at(-1).rows[0];
   eq(booleanos(v2), booleanos(v), `${nombre}: repetir el 71 da lo mismo`);
   const l1 = (await d.exec(LECTURA)).at(-1).rows[0];
-  eq([l1.estado, l1.cierre_orfeo_huella, l1.tabla_solicitudes, Number(l1.solicitudes), Number(l1.activas)],
-    ['con el 71', 'la del 71', true, 0, 0], `${nombre}: lectura previa después`);
+  eq([l1.estado, l1.cierre_orfeo_huella, l1.tabla_solicitudes, Number(l1.solicitudes), Number(l1.activas), l1.copia],
+    ['con el 71', 'la del 71', true, 0, 0, 'la del 71'], `${nombre}: lectura previa después`);
+  eq((await d.query(`select public.respaldo_lote('orfeo_solicitudes', 'id', 0, 10) as v`)).rows[0].v, '[]',
+    `${nombre}: después del 71 la copia lee orfeo_solicitudes (vacía)`);
+  eq((await d.query(`select public.respaldo_lote('req_avisos', 'id', 0, 10) is not null as v`)).rows[0].v, true,
+    `${nombre}: la copia sigue leyendo req_avisos (lo del 66 no se perdió)`);
   eq([l1.requerimientos, l1.abiertos, l1.cerrados, l1.cerrados_con_orfeo, l1.auditoria, l1.eslabones_rotos].map(Number),
     [l0.requerimientos, l0.abiertos, l0.cerrados, l0.cerrados_con_orfeo, l0.auditoria, l0.eslabones_rotos].map(Number),
     `${nombre}: el 71 no cambia datos`);

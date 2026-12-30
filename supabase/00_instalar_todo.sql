@@ -11802,10 +11802,13 @@ select
 --     D · revisar_cierre_orfeo y cerrar_con_orfeo (70) se reponen IGUALES salvo el rol: además del Super administrador,
 --         Control Interno. Mismo motivo obligatorio (10 a 1000 caracteres), mismas validaciones, todo o nada y la misma
 --         auditoría (cierre_orfeo_por = quien cerró, con su correo).
+--     E · Copia de seguridad: respaldo_lote (la del 66) admite también orfeo_solicitudes, como hicieron el 60 y el 66
+--         (AD-43: toda tabla de la base va en la copia). Después del 71 se vuelve a desplegar la función respaldo
+--         (supabase/functions/respaldo/index.ts), que ya la incluye; si la función se despliega antes, la copia sale con
+--         el aviso «Copia SIN orfeo_solicitudes». Si respaldo_lote no es la del 66, la parte E no se hace y la
+--         verificación final lo dice (copia_con_solicitudes en false).
 --   Qué NO cambia: las columnas y la guarda del 70 (trg_req_z70_cierre_orfeo), cerrar_requerimiento (con PDF), las
---   políticas de requerimientos, la copia de seguridad y los datos. La tabla nueva NO entra en la copia: es una cola de
---   trabajo; cada solicitud y su resultado quedan en audit_log, que sí va en la copia (tests/respaldo.test.cjs la lista
---   en EXCLUIDAS con esa razón). Así no hay que cambiar respaldo_lote ni volver a desplegar la función respaldo.
+--   políticas de requerimientos y los datos.
 --   Si se vuelve a ejecutar el 70, se vuelve a ejecutar el 71 después (el 70 repone sus funciones solo para el Super
 --   administrador).
 --
@@ -12272,6 +12275,57 @@ end $$;
 revoke all on function public.cerrar_con_orfeo(jsonb, text) from public, anon, authenticated, service_role;
 grant execute on function public.cerrar_con_orfeo(jsonb, text) to authenticated, service_role;
 
+-- 7b. E · la copia de seguridad incluye las solicitudes ----------------------------------------------------------
+-- La misma respaldo_lote del 66 con «orfeo_solicitudes» en la lista (como hizo el 66 con req_avisos y el 60 con
+-- pm_motivos). Mismos permisos (solo service_role); solo lee. Solo si respaldo_lote es la del 66 (o ya la de este
+-- script). Si es otra, no se toca: el resto del 71 se instala, la verificación final marca copia_con_solicitudes en
+-- false y la función respaldo deja el aviso «Copia SIN orfeo_solicitudes»; basta repetir el 71 después del 66.
+-- Si se repite el 66 después del 71, el 66 se detiene (su guarda no reconoce esta respaldo_lote): no hace falta.
+-- Después del 71 se vuelve a desplegar la función respaldo (supabase/functions/respaldo/index.ts), que ya la incluye.
+do $do$
+declare
+  v_huella text := (select md5(regexp_replace(regexp_replace(prosrc, '--[^' || chr(10) || ']*', '', 'g'), '\s+', '', 'g'))
+                      from pg_proc where oid = to_regprocedure('public.respaldo_lote(text, text, integer, integer)'));
+begin
+  if v_huella is null or v_huella not in ('d9db29a96e66d48459f09976265306a2', '251c35d9024b088c0a177980db190210') then
+    raise notice 'respaldo_lote no es la del 66 ni la del 71 (huella %): no se cambia; orfeo_solicitudes queda fuera de la copia hasta repetir el 71 después del 66.', v_huella;
+    return;
+  end if;
+  execute $fn$
+create or replace function public.respaldo_lote(p_tabla text, p_orden text, p_desde integer, p_cantidad integer)
+returns text language plpgsql stable security definer set search_path = '' as $$
+declare
+  v text;
+begin
+  -- Solo las tablas de la copia (las mismas de supabase/functions/respaldo/index.ts; lo exige tests/respaldo.test.cjs)
+  if p_tabla <> all (array['config', 'entes', 'dependencias', 'profiles', 'directorio', 'requerimientos', 'alertas_log',
+      'notificaciones', 'informes', 'accesos', 'historico_requerimientos', 'historico_cargas', 'tema_manual',
+      'cruce_revision', 'cuentas_eventos', 'pm_planes', 'pm_hallazgos', 'pm_acciones', 'pm_avances', 'pm_traslados',
+      'pm_prorrogas', 'archivo_documentos', 'pm_informes_avance', 'pm_avisos', 'descargas', 'pm_motivos',
+      'req_avisos', 'orfeo_solicitudes', 'eventos_sistema', 'audit_log',
+      'pm_restauraciones']) then
+    raise exception 'La tabla % no hace parte de la copia de seguridad', p_tabla;
+  end if;
+  if to_regclass('public.' || quote_ident(p_tabla)) is null then
+    return null; -- la tabla aún no existe (script pendiente): la copia sigue sin ella
+  end if;
+  if not exists (select 1 from information_schema.columns
+                  where table_schema = 'public' and table_name = p_tabla and column_name = p_orden) then
+    raise exception 'La tabla % no tiene la columna %', p_tabla, p_orden;
+  end if;
+  if p_desde < 0 or p_cantidad not between 1 and 5000 then
+    raise exception 'Lote no válido (desde %, cantidad %)', p_desde, p_cantidad;
+  end if;
+  execute format('select coalesce(json_agg(t order by t.%1$I), ''[]''::json)::text
+                    from (select * from public.%2$I order by %1$I offset $1 limit $2) t', p_orden, p_tabla)
+     into v using p_desde, p_cantidad;
+  return v;
+end $$;
+$fn$;
+revoke all on function public.respaldo_lote(text, text, integer, integer) from public, anon, authenticated;
+grant execute on function public.respaldo_lote(text, text, integer, integer) to service_role;
+end $do$;
+
 -- 8. Comprobación antes de confirmar ------------------------------------------------------------------------------
 do $$
 begin
@@ -12292,6 +12346,13 @@ begin
      or has_table_privilege('authenticated', 'public.orfeo_solicitudes', 'delete')
      or has_table_privilege('anon', 'public.orfeo_solicitudes', 'select') then
     raise exception 'Permisos inesperados en las solicitudes de ORFEO. Se deshace todo.';
+  end if;
+  if (select md5(regexp_replace(regexp_replace(prosrc, '--[^' || chr(10) || ']*', '', 'g'), '\s+', '', 'g'))
+        from pg_proc where oid = to_regprocedure('public.respaldo_lote(text, text, integer, integer)')) = '251c35d9024b088c0a177980db190210'
+     and (has_function_privilege('authenticated', 'public.respaldo_lote(text, text, integer, integer)', 'execute')
+          or has_function_privilege('anon', 'public.respaldo_lote(text, text, integer, integer)', 'execute')
+          or not has_function_privilege('service_role', 'public.respaldo_lote(text, text, integer, integer)', 'execute')) then
+    raise exception 'respaldo_lote quedó con permisos que no son los de la copia. Se deshace todo.';
   end if;
 end $$;
 
@@ -12321,13 +12382,16 @@ select
     and position('control_interno' in (select prosrc from pg_proc where oid = 'public.revisar_cierre_orfeo(jsonb)'::regprocedure)) > 0
     and has_function_privilege('authenticated', 'public.cerrar_con_orfeo(jsonb,text)', 'execute')        as cierre_orfeo_con_ci,
   exists (select 1 from pg_trigger where tgname = 'trg_req_z70_cierre_orfeo' and tgrelid = 'public.requerimientos'::regclass
-            and tgenabled in ('O', 'A'))                                                               as guarda_del_70_sigue;
+            and tgenabled in ('O', 'A'))                                                               as guarda_del_70_sigue,
+  (select md5(regexp_replace(regexp_replace(prosrc, '--[^' || chr(10) || ']*', '', 'g'), '\s+', '', 'g'))
+     from pg_proc where oid = to_regprocedure('public.respaldo_lote(text, text, integer, integer)')) = '251c35d9024b088c0a177980db190210'
+    and not has_function_privilege('authenticated', 'public.respaldo_lote(text, text, integer, integer)', 'execute') as copia_con_solicitudes;
 
 commit;
 
 -- >>>>>>>>>>>>>>>>>>>> Verificación de la instalación <<<<<<<<<<<<<<<<<<<<
 select
-  (select count(*) from unnest(array['config', 'entes', 'dependencias', 'profiles', 'directorio', 'requerimientos', 'alertas_log', 'notificaciones', 'informes', 'accesos', 'historico_requerimientos', 'historico_cargas', 'tema_manual', 'cruce_revision', 'cuentas_eventos', 'pm_planes', 'pm_hallazgos', 'pm_acciones', 'pm_avances', 'pm_traslados', 'pm_prorrogas', 'archivo_documentos', 'pm_informes_avance', 'pm_avisos', 'descargas', 'pm_motivos', 'req_avisos', 'eventos_sistema', 'audit_log', 'pm_restauraciones']) as t
+  (select count(*) from unnest(array['config', 'entes', 'dependencias', 'profiles', 'directorio', 'requerimientos', 'alertas_log', 'notificaciones', 'informes', 'accesos', 'historico_requerimientos', 'historico_cargas', 'tema_manual', 'cruce_revision', 'cuentas_eventos', 'pm_planes', 'pm_hallazgos', 'pm_acciones', 'pm_avances', 'pm_traslados', 'pm_prorrogas', 'archivo_documentos', 'pm_informes_avance', 'pm_avisos', 'descargas', 'pm_motivos', 'req_avisos', 'orfeo_solicitudes', 'eventos_sistema', 'audit_log', 'pm_restauraciones']) as t
     where to_regclass('public.' || t) is null) as tablas_faltantes,
   (select count(*) from pg_proc where pronamespace = 'public'::regnamespace
     and proname in ('verificar_cadena_auditoria', 'hoy_colombia', 'respaldo_lote')) = 3 as funciones_ok;

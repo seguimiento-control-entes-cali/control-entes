@@ -69,20 +69,30 @@ Si se vuelve a ejecutar el 70, Control Interno pierde el cierre: hay que ejecuta
 
 ## 3. Copia de seguridad
 
-`orfeo_solicitudes` **no** va en la copia diaria. Es una cola de trabajo, y cada solicitud y su resultado quedan en
-`audit_log` (disparador `trg_audit_orfeo_solicitudes`, 71:132), que sí va. Así no cambia `respaldo_lote` y no hay que
-volver a desplegar la función `respaldo`. Está anotado en `EXCLUIDAS` de `tests/respaldo.test.cjs`.
+`orfeo_solicitudes` **sí** va en la copia diaria: toda tabla de la base va en la copia (AD-43; lo exigen
+`tests/respaldo.test.cjs` y `tests/copia-descargas-56.test.mjs`). El 71 hace lo mismo que el 60 con `pm_motivos` y el 66
+con `req_avisos` (parte E, sección 7b del script):
+
+- reemplaza `respaldo_lote` solo si es la del 66 (huella `d9db29a9…`) o ya la del 71 (`251c35d9024b088c0a177980db190210`),
+  con `orfeo_solicitudes` en su lista; mismos permisos (solo `service_role`);
+- si es otra, no la toca: la columna `copia_con_solicitudes` de la verificación sale en false y basta repetir el 71;
+- `supabase/functions/respaldo/index.ts` ya incluye la tabla. Después del 71 hay que volver a desplegar la función
+  `respaldo` (primero en prueba). Si la función se despliega antes del 71, la copia sale con el aviso «Copia SIN
+  orfeo_solicitudes». Si el 71 va antes que la función, la copia sigue saliendo sin la tabla y sin aviso hasta desplegarla.
+- Cada solicitud y su resultado quedan además en `audit_log` (disparador `trg_audit_orfeo_solicitudes`).
 
 ## 4. Orden de ejecución
 
 1. Antes: el 70 instalado (lo está en prueba y en producción desde el 30-dic-2026, `SCRIPT_70.md`).
 2. `control-entes-prueba`:
    1. Ejecutar `lectura_previa_71`: debe decir «antes del 71».
-   2. Ejecutar el 71: las 8 columnas deben salir en true.
-   3. Ejecutar `lectura_previa_71` otra vez: debe decir «con el 71», con los mismos conteos.
-   4. Hacer un ensayo dentro de una transacción deshecha: pedir como Control Interno ficticio, tomar, terminar y cerrar
+   2. Ejecutar el 71: las 9 columnas deben salir en true.
+   3. Ejecutar `lectura_previa_71` otra vez: debe decir «con el 71» y la copia «la del 71», con los mismos conteos.
+   4. Desplegar la función `respaldo` de main (guardando antes la versión actual) y comprobar que sin sesión responde
+      401 y que una copia manual cuenta `orfeo_solicitudes`.
+   5. Hacer un ensayo dentro de una transacción deshecha: pedir como Control Interno ficticio, tomar, terminar y cerrar
       un ficticio.
-3. Producción: los mismos pasos. Sin «drop» ni «truncate»: va con el conector.
+3. Producción: los mismos pasos, también la función `respaldo`. Sin «drop» ni «truncate»: va con el conector.
 4. Backend real: Manual Deploy. Sin él, las rutas nuevas dan 404 y la 3.0 vuelve sola a Supabase en esa pestaña.
 5. Publicar la 3.0.
 
@@ -100,7 +110,7 @@ Para que «Cerrar con ORFEO» vuelva a ser solo del Super administrador, se ejec
 ## 6. Pruebas
 
 - `tests/conectar-con-orfeo-71.test.mjs`, con PGlite, en dos bases: como producción (sin el 24) y el 00 completo.
-  Resultado: 149 verificaciones. Con `CE_PROBAR_COMO=antes`, la prueba falla.
+  Resultado: 155 verificaciones. Con `CE_PROBAR_COMO=antes`, la prueba falla.
 - Pruebas de la 3.0: `frontend/src/app/ConectarOrfeo.test.tsx` y `frontend/src/app/Requerimientos.test.tsx`.
 - Backend: matriz de permisos (`tests/permisos/matriz_esperada.py`), contrato OpenAPI, topes de cuerpo y conteo de
   errores (95 operaciones con sesión).

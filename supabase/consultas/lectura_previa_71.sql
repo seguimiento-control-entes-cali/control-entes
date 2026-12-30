@@ -6,6 +6,8 @@
 --   solo del Super administrador; la tabla y sus solicitudes se conservan).
 --   funciones_70: true antes y después (el 71 las necesita). cierre_orfeo_huella: «la del 70» antes, «la del 71» después.
 --   tabla_solicitudes: false antes, true después. solicitudes y activas: 0 antes y después (el 71 no crea solicitudes).
+--   copia: «la del 66» antes, «la del 71» después (respaldo_lote ya admite orfeo_solicitudes; después del 71 se vuelve
+--   a desplegar la función respaldo). «otra: …»: avisar.
 --   requerimientos, abiertos, cerrados, cerrados_con_orfeo, auditoria y eslabones_rotos: iguales antes y después (el 71
 --   no cambia datos).
 -- =====================================================================
@@ -14,7 +16,9 @@ with h as (
     (select md5(regexp_replace(regexp_replace(prosrc, '--[^' || chr(10) || ']*', '', 'g'), '\s+', '', 'g'))
        from pg_proc where oid = to_regprocedure('public.cerrar_con_orfeo(jsonb,text)'))  as cerrar,
     (select md5(regexp_replace(regexp_replace(prosrc, '--[^' || chr(10) || ']*', '', 'g'), '\s+', '', 'g'))
-       from pg_proc where oid = to_regprocedure('public.revisar_cierre_orfeo(jsonb)'))   as revisar
+       from pg_proc where oid = to_regprocedure('public.revisar_cierre_orfeo(jsonb)'))   as revisar,
+    (select md5(regexp_replace(regexp_replace(prosrc, '--[^' || chr(10) || ']*', '', 'g'), '\s+', '', 'g'))
+       from pg_proc where oid = to_regprocedure('public.respaldo_lote(text, text, integer, integer)')) as lote
 )
 select
   case
@@ -49,6 +53,8 @@ select
               false, false, '')))[1]::text::int
   end                                                                                               as activas,
   exists (select 1 from pg_trigger where tgname = 'trg_req_z70_cierre_orfeo' and tgenabled in ('O', 'A')) as guarda_del_70,
+  case h.lote when 'd9db29a96e66d48459f09976265306a2' then 'la del 66' when '251c35d9024b088c0a177980db190210' then 'la del 71'
+       else 'otra: ' || coalesce(h.lote, 'no existe') end                                          as copia,
   (select count(*) from public.requerimientos)                                                      as requerimientos,
   (select count(*) from public.requerimientos where estado = 'abierto')                             as abiertos,
   (select count(*) from public.requerimientos where estado = 'cerrado')                             as cerrados,

@@ -42,7 +42,8 @@ const SALIDA_PRODUCCION = path.join(RAIZ, 'build', 'instalar_como_produccion.sql
 const TABLAS = ['config', 'entes', 'dependencias', 'profiles', 'directorio', 'requerimientos', 'alertas_log', 'notificaciones',
   'informes', 'accesos', 'historico_requerimientos', 'historico_cargas', 'tema_manual', 'cruce_revision', 'cuentas_eventos',
   'pm_planes', 'pm_hallazgos', 'pm_acciones', 'pm_avances', 'pm_traslados', 'pm_prorrogas', 'archivo_documentos',
-  'pm_informes_avance', 'pm_avisos', 'descargas', 'pm_motivos', 'req_avisos', 'eventos_sistema', 'audit_log', 'pm_restauraciones'];
+  'pm_informes_avance', 'pm_avisos', 'descargas', 'pm_motivos', 'req_avisos', 'orfeo_solicitudes', 'eventos_sistema', 'audit_log',
+  'pm_restauraciones'];
 
 /* tambienSin: números que quien llama instala aparte, después (lo usa el robot E2E con el 37, en el orden en que quedó producción). */
 export function generar({ comoProduccion = false, tambienSin = [] } = {}) {
