@@ -39,6 +39,17 @@
 //     Excel ya no trae abiertos) cuyo hist_key coincide con una fila del histórico respondida; radicado = orfeo_respuesta,
 //     fecha = fecha_respuesta. Sin tabla nueva ni script SQL: cada respondido se informa una sola vez porque el último envío
 //     avanza en cada ejecución (y NO avanza si falla el correo que llevaba respondidos; ver index.ts). La Privada queda fuera.
+//   * RESUMEN CADA 5 DÍAS (decisión de Erika del 30-dic-2026, script 72: «no todos los días… cada 5 días; solamente si se
+//     van a vencer dentro de 2 días es que se avisa»): los vencidos sin respuesta y los «Ya respondidos» dejan de ir a
+//     diario. Van en UN SOLO correo resumen cada 5 días calendario desde el último resumen enviado
+//     (config.avisos_req_ultimo_resumen, fecha de Colombia); si ese día no es hábil, sale el siguiente día hábil (la tarea
+//     solo corre en días hábiles). Sin resumen anterior, el primero sale el primer día hábil en que corra. En cada resumen
+//     van TODOS los vencidos de la ventana (desdeVencidosCi) que sigan abiertos, aunque ya hayan salido en el resumen
+//     anterior (ya no se reserva 'copia_ci_vencido'), y los respondidos desde el resumen anterior. Lo que vence en
+//     exactamente 2 días hábiles (copia_ci) sigue saliendo el día que toca; si ese día también hay resumen, todo va en el
+//     MISMO correo (esDiaResumen, proximoResumen, planEnvio y armarCopiaCi, abajo).
+//   * Asuntos SOLO con caracteres ASCII imprimibles (incidente del 30-dic-2026: denomailer 1.6.0 rompe los asuntos largos
+//     con tildes); asuntoAscii lo comprueba y la prueba recorre todas las combinaciones.
 //   * Nunca dos veces el mismo requerimiento con el mismo tipo y la misma fecha límite. Si la fecha límite cambia
 //     (corrección del Super administrador, script 62), se avisa de nuevo con la fecha nueva.
 // El calendario (festivos de Colombia, incluida la Ley 2578 de 2026) es COPIA del de avisos-planes/reglas.js: la
@@ -151,7 +162,8 @@ export const excluidaDeCopiaCi = nombre => normalizarNombre(nombre).includes('se
  *   requerimientos: filas de public.requerimientos (id, radicado, asunto, fecha_limite, ente_id, dependencia_id, estado);
  *   enviados: claves claveAviso() de los avisos ya registrados en public.req_avisos.
  * @returns {{previo: object[], vencido: object[], copiaCi: object[], copiaCiVencido: object[], sinDependencia: object[]}}
- *   copiaCiVencido (script 69): los vencidos que van en la copia a Control Interno, del más antiguo al más reciente.
+ *   copiaCiVencido (script 69): los vencidos que van en la copia a Control Interno, del más antiguo al más reciente
+ *   (desde el 72, todos los abiertos de la ventana, sin mirar req_avisos: solo salen en el resumen cada 5 días).
  */
 export function elegirAvisos({ hoy, requerimientos, enviados, dependencias = new Map() }) {
   const out = { previo: [], vencido: [], copiaCi: [], copiaCiVencido: [], sinDependencia: [] };
@@ -169,8 +181,9 @@ export function elegirAvisos({ hoy, requerimientos, enviados, dependencias = new
     // Secretaría Privada nunca va en la copia (decisión de Erika del 29-dic-2026)
     const enCopia = !excluidaDeCopiaCi((dependencias.get(r.dependencia_id) || {}).nombre);
     if (enCopia && copia && !enviados.has(claveAviso(r.id, 'copia_ci', fin))) out.copiaCi.push(r);
-    // Script 69: los vencidos también van en la copia a Control Interno (una vez por fecha límite), con o sin dependencia
-    if (enCopia && fin < hoy && fin >= desdeCi && !enviados.has(claveAviso(r.id, 'copia_ci_vencido', fin))) out.copiaCiVencido.push(r);
+    // Script 69: los vencidos también van en la copia a Control Interno, con o sin dependencia. Desde el 72 (resumen cada 5
+    // días, Erika 30-dic-2026) van TODOS los que sigan abiertos en cada resumen: ya no se mira la reserva 'copia_ci_vencido'
+    if (enCopia && fin < hoy && fin >= desdeCi) out.copiaCiVencido.push(r);
     if (!tipo || enviados.has(claveAviso(r.id, tipo, fin))) continue;
     if (sinDep(r)) out.sinDependencia.push({ ...r, tipo });
     else out[tipo].push(r);
@@ -198,6 +211,45 @@ export const enviarADependencias = cfg => !!cfg && cfg.avisos_req_a_dependencias
    does not exist», código 42703). Otro error (otra columna, sin permiso…) no cuenta. */
 export const faltaColumna68 = error =>
   !!error && /avisos_req_a_dependencias/.test(`${error.message || ''} ${error.details || ''} ${error.hint || ''}`);
+
+/* ----- Resumen cada 5 días a Control Interno (decisión de Erika del 30-dic-2026; script 72) ----- */
+export const DIAS_RESUMEN = 5;
+/* config.avisos_req_ultimo_resumen (date): 'AAAA-MM-DD' o '' si está vacío o no se entiende */
+export const fechaResumen = v => {
+  const s = v == null ? '' : String(v).slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s + 'T00:00:00Z')) ? s : '';
+};
+/* ¿Hoy toca el resumen? Sin resumen anterior, sí (el primero sale el primer día hábil en que corra la tarea). Con resumen
+   anterior, cuando ya pasaron 5 días calendario o más; como la tarea solo envía en días hábiles, si el quinto día no es
+   hábil el resumen sale el siguiente día hábil. Nunca dos el mismo día (ultimo = hoy → no). */
+export function esDiaResumen(hoy, ultimo) {
+  const u = fechaResumen(ultimo);
+  return !u || String(hoy).slice(0, 10) >= masDias(u, DIAS_RESUMEN);
+}
+/* Fecha del próximo resumen (para la vista previa): el día en que se cumplen los 5 días (o hoy, si ya se cumplieron o no
+   hubo resumen), corrido al siguiente día hábil si no lo es. Si el resumen ya salió hoy, el de dentro de 5 días. */
+export function proximoResumen(hoy, ultimo) {
+  const h = String(hoy).slice(0, 10), u = fechaResumen(ultimo);
+  let x = u ? masDias(u, DIAS_RESUMEN) : h;
+  if (x < h) x = h;
+  while (!esHabil(x)) x = masDias(x, 1);
+  return x;
+}
+/* ¿El error de PostgREST es porque falta la columna del 72 (config.avisos_req_ultimo_resumen)? Igual que faltaColumna68 */
+export const faltaColumna72 = error =>
+  !!error && /avisos_req_ultimo_resumen/.test(`${error.message || ''} ${error.details || ''} ${error.hint || ''}`);
+/* Desde qué fecha límite entran los «Ya respondidos» de un resumen: el menor entre la ventana de hoy y la del resumen
+   anterior, para que un vencido que salió en el resumen anterior y se respondió después se informe aunque ya haya quedado
+   fuera de la ventana de hoy (p. ej. un vencido del 15-dic respondido el 31-dic sale en el resumen del 4-ene). */
+export const inicioRespondidos = (hoy, ultimoResumen) => {
+  const a = desdeVencidosCi(hoy), u = fechaResumen(ultimoResumen);
+  if (!u) return a;
+  const b = desdeVencidosCi(u);
+  return b < a ? b : a;
+};
+/* El asunto solo lleva caracteres ASCII imprimibles (espacio a ~), sin tildes ni «·»: denomailer 1.6.0 parte mal los
+   asuntos largos con tildes (incidente del 30-dic-2026) */
+export const asuntoAscii = s => typeof s === 'string' && s.length > 0 && /^[\x20-\x7E]+$/.test(s);
 
 /* ----- «Ya respondidos» (pedido de Erika del 29-dic-2026 noche) ----- */
 /* Oportunidades del histórico que cuentan como «respondido» (03_historico.sql:23-25) */
@@ -233,8 +285,9 @@ const respondidaEnExcel = h => RESPONDIDA_EXCEL.includes(h.oportunidad);
  * @returns {object[]} filas con respuesta, fecha_respuesta y origen ('app' o 'excel'), de la fecha límite más antigua a la
  *   más reciente; una sola vez por requerimiento.
  */
-export function elegirRespondidos({ hoy, desde, auditoria, actuales, historico, dependencias = new Map() }) {
-  const ini = desdeVencidosCi(hoy), piso = msDe(desde);
+export function elegirRespondidos({ hoy, desde, auditoria, actuales, historico, dependencias = new Map(), inicio = '' }) {
+  // inicio (script 72): primera fecha límite que cuenta (inicioRespondidos); vacío = la ventana de hoy, como antes
+  const ini = inicio || desdeVencidosCi(hoy), piso = msDe(desde);
   const hist = new Map();
   for (const h of historico || []) if (respondidaEnExcel(h)) hist.set(claveHistorico(h), h);
   const orden = [...(auditoria || [])].sort((a, b) => msDe(a.created_at) - msDe(b.created_at) || Number(a.id || 0) - Number(b.id || 0));
@@ -270,18 +323,23 @@ export const faltaRestriccion69 = error =>
  * Qué se envía hoy: los grupos por dependencia (vacío si el aviso va solo a Control Interno) y las listas de la copia a CI
  * (vacías si no hay correo del enlace): `copia` = vencen en exactamente 2 días hábiles; `copiaVencido` = vencidos sin
  * respuesta (script 69). `nota` explica por qué no sale nada, si es el caso.
- * @param {{elegidos: {previo: object[], vencido: object[], copiaCi: object[], copiaCiVencido?: object[]}, aDependencias: boolean, copiaCi: string}} p
+ * Script 72 (resumen cada 5 días): `resumen` dice si hoy toca el resumen; si no toca, los vencidos y los respondidos NO van
+ * (solo lo que vence en exactamente 2 días hábiles). La función lo pasa SIEMPRE (esDiaResumen); el valor por defecto
+ * (true) solo deja las listas como antes del 72 para quien llame sin él.
+ * @param {{elegidos: {previo: object[], vencido: object[], copiaCi: object[], copiaCiVencido?: object[]}, aDependencias: boolean, copiaCi: string, respondidos?: object[], resumen?: boolean}} p
  */
-export function planEnvio({ elegidos, aDependencias, copiaCi, respondidos = [] }) {
+export function planEnvio({ elegidos, aDependencias, copiaCi, respondidos = [], resumen = true }) {
   const grupos = aDependencias ? porDependencia(elegidos) : new Map();
   const copia = copiaCi ? elegidos.copiaCi : [];
-  const copiaVencido = copiaCi ? elegidos.copiaCiVencido || [] : [];
-  const copiaRespondidos = copiaCi ? respondidos : [];
+  const copiaVencido = copiaCi && resumen ? elegidos.copiaCiVencido || [] : [];
+  const copiaRespondidos = copiaCi && resumen ? respondidos : [];
   let nota = '';
   if (!aDependencias && !copiaCi)
     nota = 'El aviso va solo al enlace de Control Interno y no hay correo del enlace en Configuración: no se envía nada.';
   else if (!aDependencias && !copia.length && !copiaVencido.length && !copiaRespondidos.length)
-    nota = 'El aviso va solo al enlace de Control Interno y hoy no hay requerimientos que venzan en exactamente 2 días hábiles ni vencidos nuevos: no se envía nada.';
+    nota = resumen
+      ? 'El aviso va solo al enlace de Control Interno y hoy no hay requerimientos que venzan en exactamente 2 días hábiles ni vencidos ni respondidos para el resumen: no se envía nada.'
+      : 'El aviso va solo al enlace de Control Interno y hoy no hay requerimientos que venzan en exactamente 2 días hábiles (hoy no toca el resumen de cada 5 días): no se envía nada.';
   return { grupos, copia, copiaVencido, copiaRespondidos, nota };
 }
 
@@ -395,9 +453,15 @@ const lineaRespondido = entes => r =>
  * respuesta» (script 69; del más antiguo al más reciente, con los días que lleva vencido cada uno) y «Ya respondidos»
  * (29-dic-2026 noche; con su radicado de respuesta). Un solo correo al día. Sin respondidos, el correo es EXACTAMENTE el de
  * antes (la prueba lo compara); sin vencidos ni respondidos, el mismo de antes del 69.
- * @param {{requerimientos: object[], vencidos?: object[], respondidos?: object[], dependencias: Map, entes: Map, sitio: string, hoy: string, aDependencias?: boolean}} p
+ * Script 72 (resumen cada 5 días, Erika 30-dic-2026): con `resumen` true y vencidos o respondidos, el correo es el RESUMEN
+ * (otro asunto e introducción: los vencidos siguen apareciendo en cada resumen mientras no tengan respuesta; los respondidos
+ * son los del resumen anterior para acá; `proximo` = fecha del próximo resumen). Con `resumen` false (por defecto), el
+ * correo es EXACTAMENTE el de antes del 72 (la prueba lo compara).
+ * @param {{requerimientos: object[], vencidos?: object[], respondidos?: object[], dependencias: Map, entes: Map, sitio: string, hoy: string, aDependencias?: boolean, resumen?: boolean, proximo?: string}} p
  */
-export function armarCopiaCi({ requerimientos, vencidos = [], respondidos = [], dependencias, entes, sitio, hoy, aDependencias = true }) {
+export function armarCopiaCi({ requerimientos, vencidos = [], respondidos = [], dependencias, entes, sitio, hoy, aDependencias = true, resumen = false, proximo = '' }) {
+  if (resumen && (vencidos.length || respondidos.length))
+    return armarResumenCi({ requerimientos, vencidos, respondidos, dependencias, entes, sitio, hoy, aDependencias, proximo });
   const nombreDe = r => (dependencias.get(r.dependencia_id) || {}).nombre || 'Sin dependencia asignada';
   const grupos = new Map();
   const de = nombre => (grupos.has(nombre) ? grupos.get(nombre) : grupos.set(nombre, { previo: [], vencido: [], respondido: [] }).get(nombre));
@@ -447,5 +511,44 @@ export function armarCopiaCi({ requerimientos, vencidos = [], respondidos = [], 
     const p = [...(requerimientos.length ? ['por vencer'] : []), ...(conVencidos ? ['vencidos'] : []), 'respondidos'];
     asunto = 'Copia: requerimientos ' + (p.length === 1 ? p[0] : p.slice(0, -1).join(', ') + ' y ' + p[p.length - 1]);
   }
+  return { asunto, texto: texto(parrafos, bloques, cierre), html: html(parrafos, bloques, cierre), n: requerimientos.length + vencidos.length + respondidos.length };
+}
+
+/**
+ * RESUMEN CADA 5 DÍAS a Control Interno (script 72; decisión de Erika del 30-dic-2026). Un solo correo con, por dependencia:
+ * «Vencen en 2 días hábiles» (si ese día también hay), «Vencidos sin respuesta» (TODOS los abiertos vencidos de la ventana
+ * del mes, en cada resumen mientras no tengan respuesta) y «Ya respondidos» (los que se respondieron desde el resumen anterior,
+ * con su radicado de respuesta). Si una de las dos partes del resumen está vacía, el correo lo dice. Asunto solo ASCII.
+ */
+export function armarResumenCi({ requerimientos, vencidos = [], respondidos = [], dependencias, entes, sitio, hoy, aDependencias = true, proximo = '' }) {
+  const nombreDe = r => (dependencias.get(r.dependencia_id) || {}).nombre || 'Sin dependencia asignada';
+  const grupos = new Map();
+  const de = nombre => (grupos.has(nombre) ? grupos.get(nombre) : grupos.set(nombre, { previo: [], vencido: [], respondido: [] }).get(nombre));
+  const porFecha = l => [...l].sort((a, b) => String(a.fecha_limite).slice(0, 10).localeCompare(String(b.fecha_limite).slice(0, 10)));
+  for (const r of requerimientos) de(nombreDe(r)).previo.push(r);
+  for (const r of porFecha(vencidos)) de(nombreDe(r)).vencido.push(r);
+  for (const r of porFecha(respondidos)) de(nombreDe(r)).respondido.push(r);
+  const bloques = [];
+  for (const [nombre, g] of [...grupos].sort((a, b) => a[0].localeCompare(b[0], 'es'))) {
+    if (g.previo.length) bloques.push({ titulo: `${nombre} · Vencen en ${HABILES_ANTES} días hábiles (${g.previo.length})`, filas: g.previo.map(linea(entes)) });
+    if (g.vencido.length) bloques.push({ titulo: `${nombre} · Vencidos sin respuesta (${g.vencido.length})`, filas: g.vencido.map(lineaVencido(entes, hoy)) });
+    if (g.respondido.length) bloques.push({ titulo: `${nombre} · Ya respondidos (${g.respondido.length})`, filas: g.respondido.map(lineaRespondido(entes)) });
+  }
+  const destino = aDependencias ? 'A cada dependencia se le envió el aviso.' : 'Por ahora este aviso se envía solo a usted: las dependencias no lo reciben.';
+  const parrafos = [
+    'Respetado(a) enlace de Control Interno:',
+    `Este es el resumen que la aplicación le envía cada ${DIAS_RESUMEN} días, con corte al ${fechaLarga(hoy)}, agrupado por dependencia. ` +
+      `Trae los requerimientos de entes de control vencidos que siguen sin respuesta registrada (${vencidos.length}), con los días que lleva vencido cada uno; ` +
+      `aparecen en cada resumen mientras no tengan respuesta. También trae los que se respondieron desde el resumen anterior (${respondidos.length}), con su radicado de respuesta.` +
+      (requerimientos.length ? ` Además, los que vencen dentro de ${HABILES_ANTES} días hábiles (${requerimientos.length}).` : '') +
+      ' ' + destino,
+  ];
+  if (!vencidos.length) parrafos.push('No hay requerimientos vencidos sin respuesta en este periodo.');
+  if (!respondidos.length) parrafos.push('Desde el resumen anterior no se registraron respuestas de requerimientos vencidos.');
+  if (fechaResumen(proximo)) parrafos.push(`El próximo resumen saldrá el ${fechaLarga(proximo)}.`);
+  const cierre = `El estado de cada caso se puede consultar en la aplicación Control de Entes${sitio ? ' (' + sitio + ')' : ''}.`;
+  /* Asunto corto y SOLO ASCII (denomailer 1.6.0 rompe asuntos largos con tildes; incidente del 30-dic-2026) */
+  const p = [...(requerimientos.length ? ['por vencer'] : []), ...(vencidos.length ? ['vencidos'] : []), ...(respondidos.length ? ['respondidos'] : [])];
+  const asunto = 'Resumen cada 5 dias: requerimientos ' + (p.length === 1 ? p[0] : p.slice(0, -1).join(', ') + ' y ' + p[p.length - 1]);
   return { asunto, texto: texto(parrafos, bloques, cierre), html: html(parrafos, bloques, cierre), n: requerimientos.length + vencidos.length + respondidos.length };
 }

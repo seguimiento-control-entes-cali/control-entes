@@ -92,7 +92,11 @@ describe('3.0 · Planes de mejoramiento (demo, consulta)', () => {
   it('el Informe ejecutivo incluye la sección de planes', async () => {
     const menu = await entrar('admin.demo@cali.gov.co');
     fireEvent.click(menu.getByRole('link', { name: 'Informe ejecutivo' }));
-    expect(await screen.findByRole('heading', { name: '7. Planes de mejoramiento' })).toBeTruthy();
+    // Validación del PR #291: con la batería completa en un equipo cargado el Informe tarda más de 1 s (límite por
+    // defecto) y la prueba fallaba a veces; mismo límite de 8 s que las demás de este archivo
+    expect(
+      await screen.findByRole('heading', { name: '7. Planes de mejoramiento' }, { timeout: 8000 })
+    ).toBeTruthy();
   });
 
   it('Enlace: "Mis acciones de mejora" con solo las acciones de su dependencia', async () => {

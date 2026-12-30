@@ -66,6 +66,7 @@ class DateFija extends DateReal {
 globalThis.Date = DateFija;
 
 let S; // estado simulado; se reinicia en cada caso
+const ASUNTOS = []; // todos los asuntos enviados en todos los casos (script 72: deben ser solo ASCII)
 class SMTPFalso {
   constructor(cfg) {
     S.smtpCfg = cfg;
@@ -73,6 +74,7 @@ class SMTPFalso {
   async send(m) {
     if (S.fallaCorreo && S.fallaCorreo(m)) throw new Error('el servidor de correo rechazó el envío');
     S.correos.push(m);
+    ASUNTOS.push(m.subject);
   }
   async close() {
     S.cerrado = true;
@@ -237,7 +239,10 @@ const SECRETOS = { SUPABASE_URL: 'http://falso', SUPABASE_SERVICE_ROLE_KEY: 'fal
 
 // aDependencias: config.avisos_req_a_dependencias (script 68). Los casos 1 a 9 son los del 66 (con true, como antes del 68);
 // los del 68 van al final. sinColumna68: la columna no existe (68 sin ejecutar).
-function reiniciar({ activo = true, copiaCi = 'enlace.ci@cali.gov.co', env = SECRETOS, aDependencias = true, sinColumna68 = false, sin69 = false } = {}) {
+// Script 72: ultimoResumen = config.avisos_req_ultimo_resumen (null = nunca hubo resumen: el primero sale hoy);
+// sinColumna72: la columna no existe (72 sin ejecutar).
+function reiniciar({ activo = true, copiaCi = 'enlace.ci@cali.gov.co', env = SECRETOS, aDependencias = true, sinColumna68 = false, sin69 = false,
+  ultimoResumen = null, sinColumna72 = false } = {}) {
   ENV = { ...env };
   S = {
     sin69,
@@ -247,7 +252,7 @@ function reiniciar({ activo = true, copiaCi = 'enlace.ci@cali.gov.co', env = SEC
     sesiones: { [jwt('aal2')]: ADMIN, [jwt('aal1')]: ADMIN, ['ci.' + jwt('aal2')]: CI },
     tablas: {
       config: [{ id: 1, avisos_req_activo: activo, avisos_req_copia_ci: copiaCi, avisos_req_ultimo: null, avisos_req_ultimo_detalle: '',
-        ...(sinColumna68 ? {} : { avisos_req_a_dependencias: aDependencias }) }],
+        ...(sinColumna68 ? {} : { avisos_req_a_dependencias: aDependencias }), ...(sinColumna72 ? {} : { avisos_req_ultimo_resumen: ultimoResumen }) }],
       dependencias: [{ id: 10, nombre: 'Secretaría Inventada', activo: true }, { id: 20, nombre: 'Departamento Inventado', activo: true }],
       directorio: [
         { organismo: 'Secretaría Inventada', cargo: 'Secretario(a)', nombre: 'Persona Dos', correo: 'dos@cali.gov.co' },
@@ -320,21 +325,22 @@ reiniciar();
   eq([aCi[0].content.includes('2026EE000001'), aCi[0].content.includes('2026EE000002'), aCi[0].content.includes('2026EE000003')], [true, true, false],
     'la copia a CI trae lo que vence en exactamente 2 días hábiles y el vencido (script 69), no el de 1 hábil');
   eq(aCi[0].content.includes('vencido hace 1 día hábil (1 día calendario)'), true, 'el vencido del 3-nov lleva sus días de vencido el 4-nov');
-  eq(aCi[0].subject, 'Copia: requerimientos por vencer y vencidos', 'asunto de la copia con vencidos');
+  eq(aCi[0].subject, 'Resumen cada 5 dias: requerimientos por vencer y vencidos', 'asunto: es el resumen de cada 5 días (el primero) con lo de 2 hábiles en el mismo correo');
   eq([aCi[0].content.includes('radicado 2026EE000001, ORFEO 202699990000000001: Asunto inventado uno'),
     aCi[0].content.includes('radicado 2026EE000002, ORFEO: sin número (correo electronico): Asunto inventado dos')], [true, true],
     'la copia a CI trae el número de ORFEO (y «sin número» si es texto)');
   eq(aDep2[0].content.includes('radicado 2026EE000003, ORFEO: sin registrar: Asunto inventado tres'), true, 'el correo de la dependencia también, «sin registrar» sin hist_key');
   eq(S.correos.some(m => [m.to, m.cc].flat().includes('enlace.ci@cali.gov.co') && m.to !== 'enlace.ci@cali.gov.co'), false, 'CI no va en copia de los correos de las dependencias');
   eq(S.correos.length, 3, 'tres correos en total');
-  eq(avisos(), ['1|copia_ci', '1|previo', '2|copia_ci_vencido', '2|vencido', '3|previo'], 'cinco avisos reservados (el cerrado no)');
-  eq([r.cuerpo.copiaCi, r.cuerpo.copiaCiVencidos, r.cuerpo.restriccion_69], [1, 1, true], 'la respuesta cuenta las dos partes de la copia');
+  eq(avisos(), ['1|copia_ci', '1|previo', '2|vencido', '3|previo'], 'cuatro avisos reservados (el cerrado no; el vencido de la copia no se reserva desde el 72)');
+  eq([r.cuerpo.copiaCi, r.cuerpo.copiaCiVencidos, r.cuerpo.dia_resumen, r.cuerpo.resumen_enviado], [1, 1, true, true], 'la respuesta cuenta las dos partes de la copia');
+  eq([r.cuerpo.proximo_resumen, S.tablas.config[0].avisos_req_ultimo_resumen], ['2026-11-09', '2026-11-04'], 'anota el resumen de hoy; el próximo, a los 5 días (9-nov, lunes)');
   eq(S.tablas.config[0].avisos_req_ultimo !== null, true, 'anota el último envío');
 
   // 5. Segunda corrida del mismo día: nada se repite
   const antes = S.correos.length;
   const r2 = await llamar();
-  eq([r2.estado, S.correos.length - antes, S.tablas.req_avisos.length], [200, 0, 5], 'segunda corrida: 0 correos, mismos avisos');
+  eq([r2.estado, S.correos.length - antes, S.tablas.req_avisos.length, r2.cuerpo.dia_resumen], [200, 0, 4, false], 'segunda corrida: 0 correos, mismos avisos (el resumen ya salió hoy)');
 }
 
 // 6. Si falla el correo de UNA dependencia, se libera SOLO su reserva; lo demás queda
@@ -343,7 +349,7 @@ S.fallaCorreo = m => Array.isArray(m.to) && m.to.includes('dos@cali.gov.co');
 {
   const r = await llamar();
   eq(r.estado, 200, 'con un correo fallido sigue con los demás');
-  eq(avisos(), ['1|copia_ci', '2|copia_ci_vencido', '3|previo'], 'se liberan las reservas de la dependencia cuyo correo falló; las demás quedan');
+  eq(avisos(), ['1|copia_ci', '3|previo'], 'se liberan las reservas de la dependencia cuyo correo falló; las demás quedan');
   eq(r.cuerpo.errores.length, 1, 'el error queda en el resultado');
   // Al día siguiente hábil (jueves 5) se intenta de nuevo y ahora sale
   AHORA = '2026-11-05T12:05:00Z';
@@ -359,7 +365,8 @@ reiniciar();
 S.fallaCorreo = m => m.to === 'enlace.ci@cali.gov.co';
 {
   await llamar();
-  eq(avisos(), ['1|previo', '2|vencido', '3|previo'], 'falla la copia a CI: se liberan sus dos reservas (por vencer y vencido)');
+  eq(avisos(), ['1|previo', '2|vencido', '3|previo'], 'falla la copia a CI: se libera su reserva (por vencer)');
+  eq(S.tablas.config[0].avisos_req_ultimo_resumen, null, 'falla la copia a CI: el resumen no cuenta como enviado (sale el siguiente día hábil)');
 }
 
 // 8. Sin correo del enlace de Control Interno: no hay copia a CI
@@ -390,7 +397,7 @@ reiniciar({ aDependencias: false });
   const r = await llamar();
   eq([r.estado, S.correos.length, aDependencia(), reservasDependencia()], [200, 1, 0, 0], 'false: un solo correo, el de CI, sin reservas de dependencia');
   eq([S.correos[0].to, S.correos[0].cc], ['enlace.ci@cali.gov.co', undefined], 'false: el correo va al enlace de CI y a nadie más');
-  eq(avisos(), ['1|copia_ci', '2|copia_ci_vencido'], 'false: solo las reservas de la copia a CI');
+  eq(avisos(), ['1|copia_ci'], 'false: solo la reserva de la copia a CI (lo de 2 hábiles)');
   eq([r.cuerpo.a_dependencias, r.cuerpo.columna_68, r.cuerpo.copiaCi, r.cuerpo.copiaCiVencidos], [false, true, 1, 1], 'false: la respuesta lo dice');
   eq(S.correos[0].content.includes('solo a usted') && !S.correos[0].content.includes('A cada dependencia se le envió'), true,
     'false: el correo a CI no dice que se avisó a las dependencias');
@@ -400,7 +407,7 @@ reiniciar({ aDependencias: false });
   S.tablas.config[0].avisos_req_a_dependencias = true;
   const antes = S.correos.length;
   await llamar();
-  eq([S.correos.length - antes, avisos()], [2, ['1|copia_ci', '1|previo', '2|copia_ci_vencido', '2|vencido', '3|previo']],
+  eq([S.correos.length - antes, avisos()], [2, ['1|copia_ci', '1|previo', '2|vencido', '3|previo']],
     'al encender: salen los de las dependencias y la copia no se repite');
 }
 
@@ -408,14 +415,14 @@ reiniciar({ aDependencias: false });
 reiniciar({ aDependencias: true });
 {
   const r = await llamar();
-  eq([S.correos.length, aDependencia(), avisos(), r.cuerpo.a_dependencias], [3, 2, ['1|copia_ci', '1|previo', '2|copia_ci_vencido', '2|vencido', '3|previo'], true], 'true: como hoy (más el vencido en la copia a CI)');
+  eq([S.correos.length, aDependencia(), avisos(), r.cuerpo.a_dependencias], [3, 2, ['1|copia_ci', '1|previo', '2|vencido', '3|previo'], true], 'true: como hoy (más el vencido en el resumen a CI)');
 }
 
 // 12. Columna ausente (68 sin ejecutar): se lee sin ella y va SOLO a CI (lo seguro)
 reiniciar({ sinColumna68: true });
 {
   const r = await llamar();
-  eq([r.estado, S.correos.length, aDependencia(), reservasDependencia(), avisos()], [200, 1, 0, 0, ['1|copia_ci', '2|copia_ci_vencido']], 'sin la columna: solo CI');
+  eq([r.estado, S.correos.length, aDependencia(), reservasDependencia(), avisos()], [200, 1, 0, 0, ['1|copia_ci']], 'sin la columna: solo CI');
   eq([r.cuerpo.a_dependencias, r.cuerpo.columna_68], [false, false], 'sin la columna: la respuesta lo dice');
   const p = await llamar({ cron: false, token: jwt('aal2') });
   eq([p.estado, p.cuerpo.a_dependencias, p.cuerpo.columna_68], [200, false, false], 'sin la columna: la vista previa también');
@@ -429,15 +436,15 @@ reiniciar({ aDependencias: false, copiaCi: '', env: { ...SECRETOS, SMTP_USER: ''
   eq(/no hay correo del enlace/.test(r.cuerpo.nota), true, 'false sin copia: nota clara');
 }
 
-// 14. Con false y nada que venza en exactamente 2 hábiles hoy (jueves 5-nov) ni vencidos nuevos (el del 3-nov ya se
-//     informó a CI): nada, con nota
+// 14. Con false y nada que venza en exactamente 2 hábiles hoy (jueves 5-nov); el vencido del 3-nov no va porque hoy no toca
+//     el resumen (el anterior fue el 3-nov, script 72): nada, con nota
 AHORA = '2026-11-05T12:05:00Z';
-reiniciar({ aDependencias: false });
-S.tablas.req_avisos.push({ id: 900, requerimiento_id: R2, tipo: 'copia_ci_vencido', fecha_limite: '2026-11-03', dependencia_id: 10, correo: 'enlace.ci@cali.gov.co', copia: '' });
+reiniciar({ aDependencias: false, ultimoResumen: '2026-11-03' });
 {
   const r = await llamar();
-  eq([r.estado, S.correos.length, S.tablas.req_avisos.length], [200, 0, 1], 'false sin nada a 2 hábiles ni vencidos nuevos: nada');
-  eq(/exactamente 2 días hábiles/.test(r.cuerpo.nota), true, 'false sin nada a 2 hábiles: nota clara');
+  eq([r.estado, S.correos.length, S.tablas.req_avisos.length, r.cuerpo.dia_resumen], [200, 0, 0, false], 'false sin nada a 2 hábiles y sin resumen hoy: nada');
+  eq(/exactamente 2 días hábiles/.test(r.cuerpo.nota) && /no toca el resumen/.test(r.cuerpo.nota), true, 'false sin nada a 2 hábiles: nota clara');
+  eq([S.tablas.config[0].avisos_req_ultimo, r.cuerpo.proximo_resumen], [null, '2026-11-09'], 'sin resumen: no avanza el último envío; el próximo, el 9-nov');
 }
 AHORA = '2026-11-04T12:05:00Z';
 
@@ -462,7 +469,7 @@ S.tablas.requerimientos = [rq('01', '2026-12-01'), rq('28', '2026-12-28'), rq('2
   const r = await llamar();
   eq([r.estado, S.correos.length, aDependencia(), reservasDependencia()], [200, 1, 0, 0], '30-dic: un solo correo, el de CI, sin dependencias');
   const c = S.correos[0];
-  eq([c.to, c.subject], ['enlace.ci@cali.gov.co', 'Copia: requerimientos por vencer y vencidos'], '30-dic: al enlace, asunto sin tildes');
+  eq([c.to, c.subject], ['enlace.ci@cali.gov.co', 'Resumen cada 5 dias: requerimientos por vencer y vencidos'], '30-dic: al enlace, UN correo (resumen + 2 hábiles), asunto sin tildes');
   eq(['2026EE001201', '2026EE001228', '2026EE001223', '2026EE001215', '2026EE001204'].map(x => c.content.includes(x)), [true, true, true, true, true],
     '30-dic: trae los vencidos de diciembre (con y sin dependencia) y el que vence en 2 hábiles');
   eq(c.content.includes('2026EE001299'), false, '30-dic: NO trae el vencido de noviembre');
@@ -471,35 +478,48 @@ S.tablas.requerimientos = [rq('01', '2026-12-01'), rq('28', '2026-12-28'), rq('2
   eq(c.content.includes('Departamento Inventado · Vencidos sin respuesta (1)') && c.content.includes('Sin dependencia asignada · Vencidos sin respuesta (1)'), true,
     '30-dic: por dependencia, también «Sin dependencia asignada»');
   eq(c.content.indexOf('2026EE001201') < c.content.indexOf('2026EE001228'), true, '30-dic: del más antiguo al más reciente');
-  eq(avisos(), ['1|copia_ci_vencido', '3|copia_ci_vencido', '4|copia_ci', '5|copia_ci_vencido', '8|copia_ci_vencido'], '30-dic: reservas de la copia (vencidos y por vencer)');
-  eq([r.cuerpo.copiaCi, r.cuerpo.copiaCiVencidos, r.cuerpo.restriccion_69, r.cuerpo.a_dependencias], [1, 4, true, false], '30-dic: la respuesta');
+  eq(avisos(), ['4|copia_ci'], '30-dic: solo se reserva lo de 2 hábiles (los vencidos no, desde el 72)');
+  eq([r.cuerpo.copiaCi, r.cuerpo.copiaCiVencidos, r.cuerpo.resumen_enviado, r.cuerpo.a_dependencias], [1, 4, true, false], '30-dic: la respuesta');
+  eq(c.content.includes('El próximo resumen saldrá el 4 ene 2027.'), true, '30-dic: dice cuándo sale el próximo resumen');
   eq(S.tablas.notificaciones.map(x => [x.organismo, x.n_items]), [['Control Interno', 5]], '30-dic: se anota la notificación a CI');
   // El 31-dic no se repite ningún vencido (cada uno una sola vez por fecha límite)
   AHORA = '2026-12-31T13:00:00Z';
   const antes = S.correos.length;
   const r2 = await llamar();
-  eq([r2.estado, S.correos.length - antes], [200, 0], '31-dic: nada nuevo, no se repite');
+  eq([r2.estado, S.correos.length - antes], [200, 0], '31-dic: nada nuevo, no se repite (no toca el resumen)');
+  // El 4-ene-2027 (5 días después; el 1-ene festivo y el fin de semana no corren) sale el siguiente resumen y trae OTRA VEZ
+  // el vencido del 28-dic, que sigue sin respuesta (los de antes del 28-dic ya quedaron fuera de la ventana de enero)
+  AHORA = '2027-01-04T13:00:00Z';
+  const r3 = await llamar();
+  const c3 = S.correos.at(-1);
+  eq([r3.cuerpo.dia_resumen, r3.cuerpo.copiaCiVencidos, S.correos.length - antes, c3.subject], [true, 1, 1, 'Resumen cada 5 dias: requerimientos vencidos'], '4-ene: siguiente resumen');
+  eq([c3.content.includes('2026EE001228'), c3.content.includes('vencido hace 4 días hábiles (7 días calendario)')], [true, true], '4-ene: el vencido sin respuesta vuelve a salir');
+  eq(S.tablas.config[0].avisos_req_ultimo_resumen, '2027-01-04', '4-ene: el resumen se anota');
 }
 
-// 17. Sin el 69: la reserva de vencidos falla; los vencidos NO salen (se repetirían) y la respuesta lo dice; lo demás sí
+// 17. Sin el 72 (la columna avisos_req_ultimo_resumen no existe): no hay resumen; sale solo lo de 2 hábiles, sin el vencido,
+//     y la respuesta y el evento dicen qué falta
 AHORA = '2026-12-30T13:00:00Z';
-reiniciar({ aDependencias: false, sin69: true });
+reiniciar({ aDependencias: false, sinColumna72: true });
 S.tablas.requerimientos = [rq('28', '2026-12-28'), rq('04', '2027-01-04')];
 {
   const r = await llamar();
-  eq([r.estado, S.correos.length, r.cuerpo.restriccion_69, r.cuerpo.copiaCi, r.cuerpo.copiaCiVencidos], [200, 1, false, 1, 0], 'sin el 69: sale solo lo de 2 hábiles');
+  eq([r.estado, S.correos.length, r.cuerpo.columna_72, r.cuerpo.dia_resumen, r.cuerpo.copiaCi, r.cuerpo.copiaCiVencidos], [200, 1, false, false, 1, 0], 'sin el 72: sale solo lo de 2 hábiles');
   eq([S.correos[0].content.includes('2026EE001204'), S.correos[0].content.includes('2026EE001228'), S.correos[0].subject],
-    [true, false, 'Copia: requerimientos que vencen en 2 dias habiles'], 'sin el 69: el correo no trae el vencido');
-  eq(avisos(), ['4|copia_ci'], 'sin el 69: ninguna reserva de vencido');
-  eq(r.cuerpo.errores.some(e => e.includes('69_copia_ci_vencidos.sql')), true, 'sin el 69: el error dice qué falta');
-  eq(S.tablas.eventos_sistema.at(-1).nivel, 'error', 'sin el 69: queda un evento de error para revisarlo');
+    [true, false, 'Copia: requerimientos que vencen en 2 dias habiles'], 'sin el 72: el correo no trae el vencido');
+  eq(avisos(), ['4|copia_ci'], 'sin el 72: solo la reserva de 2 hábiles');
+  eq(r.cuerpo.errores.some(e => e.includes('72_avisos_resumen_cada_5_dias.sql')), true, 'sin el 72: el error dice qué falta');
+  eq(S.tablas.eventos_sistema.at(-1).nivel, 'error', 'sin el 72: queda un evento de error para revisarlo');
+  eq('avisos_req_ultimo_resumen' in S.tablas.config[0], false, 'sin el 72: no intenta escribir la columna que no existe');
+  const p = await llamar({ cron: false, token: jwt('aal2') });
+  eq([p.estado, p.cuerpo.columna_72, p.cuerpo.dia_resumen], [200, false, false], 'sin el 72: la vista previa también');
 }
-// 18. Sin el 69 y solo vencidos: no se envía nada
+// 18. Sin el 69 ya no importa para los vencidos: desde el 72 no se reservan como 'copia_ci_vencido', así que salen en el resumen
 reiniciar({ aDependencias: false, sin69: true });
 S.tablas.requerimientos = [rq('28', '2026-12-28')];
 {
   const r = await llamar();
-  eq([r.estado, S.correos.length, S.tablas.req_avisos.length, r.cuerpo.restriccion_69], [200, 0, 0, false], 'sin el 69 y solo vencidos: nada');
+  eq([r.estado, S.correos.length, S.tablas.req_avisos.length, r.cuerpo.copiaCiVencidos, r.cuerpo.errores], [200, 1, 0, 1, []], 'sin el 69: el resumen sale igual, sin reservas');
 }
 // 19. El 4-ene-2027 entra uno vencido el 29-dic (aunque sea de otro mes)
 AHORA = '2027-01-04T13:00:00Z';
@@ -509,7 +529,7 @@ S.tablas.requerimientos = [rq('29', '2026-12-29'), rq('23', '2026-12-23')];
   const r = await llamar();
   eq([r.estado, S.correos.length, r.cuerpo.copiaCiVencidos], [200, 1, 1], '4-ene: un vencido');
   eq([S.correos[0].content.includes('2026EE001229'), S.correos[0].content.includes('2026EE001223'), S.correos[0].subject],
-    [true, false, 'Copia: requerimientos vencidos sin respuesta'], '4-ene: el del 29-dic sí, el del 23-dic no');
+    [true, false, 'Resumen cada 5 dias: requerimientos vencidos'], '4-ene: el del 29-dic sí, el del 23-dic no');
   eq(S.correos[0].content.includes('vencido hace 3 días hábiles (6 días calendario)'), true, '4-ene: días del vencido del 29-dic');
 }
 // 20. Vista previa: cuenta los vencidos que irían en la copia
@@ -520,6 +540,15 @@ S.tablas.requerimientos = [rq('28', '2026-12-28'), rq('01', '2026-12-01'), rq('0
   const r = await llamar({ cron: false, token: jwt('aal2') });
   eq([r.estado, r.cuerpo.copia_ci_requerimientos, r.cuerpo.copia_ci_vencidos, S.correos.length, S.tablas.req_avisos.length], [200, 1, 2, 0, 0],
     'vista previa: muestra los vencidos de la copia sin enviar');
+  eq([r.cuerpo.dia_resumen, r.cuerpo.proximo_resumen, r.cuerpo.ultimo_resumen, r.cuerpo.columna_72], [true, '2026-12-30', '', true], 'vista previa: hoy toca el resumen (nunca hubo uno)');
+}
+// 20b. Vista previa un día que NO toca el resumen: lo dice y da la fecha del próximo
+reiniciar({ aDependencias: false, ultimoResumen: '2026-12-29' });
+S.tablas.requerimientos = [rq('28', '2026-12-28')];
+{
+  const r = await llamar({ cron: false, token: jwt('aal2') });
+  eq([r.cuerpo.dia_resumen, r.cuerpo.proximo_resumen, r.cuerpo.ultimo_resumen, r.cuerpo.copia_ci_vencidos], [false, '2027-01-04', '2026-12-29', 1],
+    'vista previa: no toca hoy; el próximo el 4-ene (el 3-ene es domingo); cuenta lo que llevaría');
 }
 AHORA = '2026-11-04T12:05:00Z';
 
@@ -574,7 +603,7 @@ S.tablas.config[0].avisos_req_ultimo = '2026-12-29T13:00:00.000000+00:00';
   eq([r.estado, S.correos.length, r.cuerpo.copiaCi, r.cuerpo.copiaCiVencidos, r.cuerpo.copiaCiRespondidos, r.cuerpo.errores], [200, 1, 0, 0, 3, []],
     'respondidos: sale la copia solo con los respondidos');
   const c = S.correos[0];
-  eq([c.to, c.subject], ['enlace.ci@cali.gov.co', 'Copia: requerimientos respondidos'], 'respondidos: al enlace, asunto sin tildes');
+  eq([c.to, c.subject], ['enlace.ci@cali.gov.co', 'Resumen cada 5 dias: requerimientos respondidos'], 'respondidos: al enlace, asunto sin tildes');
   eq(c.content.includes('Secretaría Inventada · Ya respondidos (3)'), true, 'respondidos: agrupados por dependencia');
   eq(c.content.includes('radicado 2026EE0012a1, ORFEO 2026999900000012a1: Asunto inventado a1 (fecha límite 10 dic 2026; respondido el 22 dic 2026 con radicado de respuesta 20269999000012a1)'), true,
     'respondidos: cerrado en la app con su radicado de respuesta');
@@ -585,7 +614,7 @@ S.tablas.config[0].avisos_req_ultimo = '2026-12-29T13:00:00.000000+00:00';
   eq(S.tablas.req_avisos.length, 0, 'respondidos: no se reserva nada en req_avisos (sin tabla nueva)');
   // Hasta la hora de la lectura MENOS 5 minutos (validación del PR #285; reglas.js, marcaLectura)
   eq(S.tablas.config[0].avisos_req_ultimo, '2026-12-30T12:55:00.000Z', 'respondidos: el último envío avanza a la hora de la lectura menos 5 minutos');
-  eq(S.tablas.notificaciones.map(x => [x.plantilla, x.n_items]), [['Copia a Control Interno: por vencer, vencidos y respondidos', 3]], 'respondidos: notificación');
+  eq(S.tablas.notificaciones.map(x => [x.plantilla, x.n_items]), [['Resumen cada 5 días a Control Interno: vencidos y ya respondidos', 3]], 'respondidos: notificación');
   eq(S.tablas.eventos_sistema.at(-1).detalle.copiaCiRespondidos, 3, 'respondidos: el evento los cuenta');
   // Al día siguiente no se repiten
   AHORA = '2026-12-31T13:00:00Z';
@@ -615,7 +644,7 @@ S.fallaTabla = 'audit_log';
 {
   const r = await llamar();
   eq([r.estado, S.correos.length, r.cuerpo.copiaCiVencidos, r.cuerpo.copiaCiRespondidos], [200, 1, 1, 0], 'sin auditoría: los vencidos salen');
-  eq([S.correos[0].subject, r.cuerpo.errores.some(e => e.includes('ya respondidos'))], ['Copia: requerimientos vencidos sin respuesta', true], 'sin auditoría: correo de siempre y error anotado');
+  eq([S.correos[0].subject, r.cuerpo.errores.some(e => e.includes('ya respondidos'))], ['Resumen cada 5 dias: requerimientos vencidos', true], 'sin auditoría: el resumen con los vencidos y el error anotado');
   eq(S.tablas.config[0].avisos_req_ultimo, '2026-12-29T13:00:00.000000+00:00', 'sin auditoría: el último envío no avanza');
 }
 // 25. Sin respondidos, el correo a CI del 30-dic es el mismo de antes (caso 16 repetido con auditoría vacía)
@@ -623,8 +652,9 @@ reiniciar({ aDependencias: false });
 S.tablas.requerimientos = [rq('28', '2026-12-28'), rq('04', '2027-01-04')];
 {
   const r = await llamar();
-  eq([r.cuerpo.copiaCiRespondidos, S.correos[0].subject, /respondid/i.test(S.correos[0].content)], [0, 'Copia: requerimientos por vencer y vencidos', false],
-    'sin respondidos: el correo de siempre');
+  eq([r.cuerpo.copiaCiRespondidos, S.correos[0].subject, S.correos[0].content.includes('Ya respondidos'),
+    S.correos[0].content.includes('Desde el resumen anterior no se registraron respuestas')], [0, 'Resumen cada 5 dias: requerimientos por vencer y vencidos', false, true],
+    'sin respondidos: el resumen lo dice');
 }
 // ---------------------------------------------------------------- Validación del PR #285 (validador, 29-dic-2026)
 const cierreAud = (id, k, cuando) => ({ id, tabla: 'requerimientos', registro_id: rq(k).id, accion: 'UPDATE', created_at: cuando, payload: {},
@@ -689,5 +719,96 @@ S.tablas.audit_log = [cierreAud(1, 'v1', '2026-12-30T12:57:00.000000+00:00')]; /
   eq(r2.cuerpo.copiaCiRespondidos, 0, 'V-4: lo anterior al último envío no se repite');
 }
 AHORA = '2026-11-04T12:05:00Z';
+
+// ---------------------------------------------------------------- Script 72: resumen cada 5 días (Erika, 30-dic-2026)
+// 30. Día que NO es de resumen (el anterior fue hace 2 días) y hay uno que vence en 2 hábiles: sale SOLO ese, con el correo
+//     de siempre; los vencidos no van; ni el resumen ni el último envío avanzan; la auditoría ni se lee
+AHORA = '2026-12-30T13:00:00Z';
+reiniciar({ aDependencias: false, ultimoResumen: '2026-12-28' });
+S.tablas.config[0].avisos_req_ultimo = '2026-12-28T12:55:00.000Z';
+S.tablas.requerimientos = [cerradoReq('c1', '2026-12-10'), rq('28', '2026-12-28'), rq('04', '2027-01-04')];
+S.tablas.audit_log = [cierreAud(1, 'c1', '2026-12-29T15:00:00.000000+00:00')];
+S.fallaTabla = 'audit_log'; // si la leyera, fallaría
+{
+  const r = await llamar();
+  eq([r.estado, S.correos.length, r.cuerpo.dia_resumen, r.cuerpo.copiaCi, r.cuerpo.copiaCiVencidos, r.cuerpo.copiaCiRespondidos, r.cuerpo.errores],
+    [200, 1, false, 1, 0, 0, []], 'no es día de resumen: solo lo de 2 hábiles');
+  eq([S.correos[0].subject, S.correos[0].content.includes('2026EE001228'), S.correos[0].content.includes('2026EE0012c1')],
+    ['Copia: requerimientos que vencen en 2 dias habiles', false, false], 'no es día de resumen: el correo de 2 hábiles, sin vencidos ni respondidos');
+  eq([S.tablas.config[0].avisos_req_ultimo_resumen, S.tablas.config[0].avisos_req_ultimo, r.cuerpo.proximo_resumen], ['2026-12-28', '2026-12-28T12:55:00.000Z', '2027-01-04'],
+    'no es día de resumen: no avanza nada; el próximo el 4-ene (2-ene es sábado)');
+  eq(S.tablas.notificaciones.map(x => x.plantilla), ['Copia a Control Interno: vencen en 2 días hábiles'], 'no es día de resumen: notificación de 2 hábiles');
+}
+S.fallaTabla = null;
+// 31. El 5.º día cae en festivo (1-ene-2027): ese día no corre; el 31-dic no toca (4 días); sale el 4-ene (siguiente hábil)
+reiniciar({ aDependencias: false, ultimoResumen: '2026-12-27' });
+S.tablas.requerimientos = [rq('29', '2026-12-29')];
+{
+  AHORA = '2026-12-31T13:00:00Z';
+  const r1 = await llamar();
+  eq([r1.cuerpo.dia_resumen, S.correos.length], [false, 0], '31-dic: faltan días, no sale');
+  AHORA = '2027-01-01T13:00:00Z';
+  const r2 = await llamar();
+  eq([S.correos.length, /no es día hábil/.test(r2.cuerpo.nota)], [0, true], '1-ene (festivo): no corre');
+  AHORA = '2027-01-04T13:00:00Z';
+  const r3 = await llamar();
+  eq([r3.cuerpo.dia_resumen, S.correos.length, S.correos[0].subject, S.tablas.config[0].avisos_req_ultimo_resumen],
+    [true, 1, 'Resumen cada 5 dias: requerimientos vencidos', '2027-01-04'], '4-ene: sale el resumen (siguiente día hábil)');
+}
+// 32. Los respondidos no se repiten de un resumen al otro; los vencidos sí, mientras sigan abiertos
+AHORA = '2026-12-30T13:00:00Z';
+reiniciar({ aDependencias: false });
+S.tablas.config[0].avisos_req_ultimo = '2026-12-29T13:00:00.000000+00:00';
+// (el cerrado va primero: el simulador toma las columnas de la primera fila)
+S.tablas.requerimientos = [cerradoReq('r1', '2026-12-10'), { ...rq('29', '2026-12-29'), orfeo_salida: null, fecha_cierre: null }];
+S.tablas.audit_log = [cierreAud(1, 'r1', '2026-12-29T15:00:00.000000+00:00')];
+{
+  const r1 = await llamar();
+  eq([r1.cuerpo.copiaCiVencidos, r1.cuerpo.copiaCiRespondidos, S.tablas.config[0].avisos_req_ultimo_resumen], [1, 1, '2026-12-30'], '30-dic: resumen con 1 vencido y 1 respondido');
+  // Un vencido del 15-dic (salió el 30-dic) se responde el 31-dic: sale en el resumen del 4-ene aunque ya esté fuera de la
+  // ventana de enero (inicioRespondidos)
+  S.tablas.requerimientos.push(cerradoReq('r2', '2026-12-15'));
+  S.tablas.audit_log.push(cierreAud(2, 'r2', '2026-12-31T15:00:00.000000+00:00'));
+  AHORA = '2027-01-04T13:00:00Z';
+  const r2 = await llamar();
+  const c = S.correos.at(-1);
+  eq([S.correos.length, r2.cuerpo.copiaCiVencidos, r2.cuerpo.copiaCiRespondidos], [2, 1, 1], '4-ene: el vencido otra vez y solo el respondido nuevo');
+  eq([c.content.includes('2026EE001229'), c.content.includes('2026EE0012r2'), c.content.includes('2026EE0012r1')], [true, true, false],
+    '4-ene: el respondido del resumen anterior NO se repite');
+}
+// 33. Lo de 2 hábiles nunca se repite aunque coincida con dos resúmenes: queda reservado como copia_ci
+AHORA = '2026-12-30T13:00:00Z';
+reiniciar({ aDependencias: false });
+S.tablas.requerimientos = [rq('04', '2027-01-04'), rq('28', '2026-12-28')];
+{
+  await llamar();
+  S.tablas.config[0].avisos_req_ultimo_resumen = '2026-12-20'; // fuerza otro resumen
+  const r2 = await llamar();
+  eq([r2.cuerpo.copiaCi, r2.cuerpo.copiaCiVencidos, avisos()], [0, 1, ['4|copia_ci']], 'segundo resumen el mismo día: el de 2 hábiles no se repite');
+}
+// 34. Día de resumen sin nada que contar (ni vencidos ni respondidos) y sin nada a 2 hábiles: no sale nada y el resumen se
+//     intenta el siguiente día hábil (no cuenta como enviado)
+reiniciar({ aDependencias: false });
+S.tablas.requerimientos = [];
+{
+  const r = await llamar();
+  eq([S.correos.length, r.cuerpo.dia_resumen, r.cuerpo.resumen_enviado, S.tablas.config[0].avisos_req_ultimo_resumen], [0, true, false, null], 'resumen vacío: no sale ni se anota');
+}
+// 34b. Día de resumen sin vencidos ni respondidos pero con uno que vence en 2 hábiles: sale la copia de siempre y el resumen
+//      NO cuenta como enviado (se intenta el siguiente día hábil)
+AHORA = '2026-12-30T13:00:00Z';
+reiniciar({ aDependencias: false });
+S.tablas.requerimientos = [rq('04', '2027-01-04')];
+{
+  const r = await llamar();
+  eq([S.correos.length, S.correos[0].subject, r.cuerpo.dia_resumen, r.cuerpo.resumen_enviado, S.tablas.config[0].avisos_req_ultimo_resumen],
+    [1, 'Copia: requerimientos que vencen en 2 dias habiles', true, false, null], 'día de resumen solo con 2 hábiles: sale la copia, el resumen no se anota');
+  eq(S.tablas.notificaciones.map(x => x.plantilla), ['Copia a Control Interno: vencen en 2 días hábiles'], 'día de resumen solo con 2 hábiles: notificación de 2 hábiles');
+}
+AHORA = '2026-11-04T12:05:00Z';
+
+// 35. ASUNTOS SOLO ASCII: todos los asuntos enviados en todos los casos (incidente del 30-dic-2026 con denomailer 1.6.0)
+eq(ASUNTOS.length > 20, true, 'se recogieron los asuntos');
+for (const a of ASUNTOS) eq(/^[\x20-\x7E]+$/.test(a) && a.length <= 75, true, 'asunto no ASCII o largo: ' + a);
 
 console.log(`OK: ${n} verificaciones de la función avisos-requerimientos ejecutada (simulada)`);

@@ -233,6 +233,18 @@ def test_casilla_a_dependencias_del_68_es_un_cambio() -> None:
     )
 
 
+def test_fecha_del_ultimo_resumen_del_72_llega_como_en_el_directo() -> None:
+    """Validación del PR #291 (paridad B-51): el directo hace select * de config y trae avisos_req_ultimo_resumen; el
+    backend debe devolverla también (la escribe solo la función; la 3.0 no la edita)."""
+    from control_entes.modules.sistema.dominio.modelos import CAMPOS_CONFIGURACION
+
+    assert "avisos_req_ultimo_resumen" in CAMPOS_CONFIGURACION
+    datos = {"dias_rojo": 5, "correo_disciplinario": "", "avisos_req_ultimo_resumen": "2026-12-30"}
+    r = rutas_sistema.ConfiguracionGeneralRespuesta.model_validate(datos)
+    assert r.model_dump(exclude_unset=True)["avisos_req_ultimo_resumen"] == "2026-12-30"
+    assert "avisos_req_ultimo_resumen" not in rutas_sistema.CambiosConfiguracionEntrada.model_fields
+
+
 # --- Reglas del dominio de cuentas -------------------------------------------------------------------------------
 
 
@@ -337,6 +349,58 @@ def test_vista_previa_de_requerimientos_pasa_lo_del_68(monkeypatch: pytest.Monke
         r = c.get(f"{SISTEMA}/avisos-requerimientos/vista-previa", headers=e.h(Rol.ADMIN))
         assert r.status_code == 200
         assert (r.json()["a_dependencias"], r.json()["columna_68"]) == (False, False)
+
+
+RESUMEN_72 = {
+    "copia_ci_vencidos": 8,
+    "copia_ci_respondidos": 2,
+    "dia_resumen": False,
+    "proximo_resumen": "2027-01-04",
+    "ultimo_resumen": "2026-12-30",
+    "columna_72": True,
+}
+
+
+def test_vista_previa_de_requerimientos_lee_lo_del_72() -> None:
+    """Scripts 69 y 72 (resumen cada 5 días): se pasan si tienen la forma; si no, None (como el 68)."""
+    base = dict(RESPUESTAS_SIMULADAS["avisos-requerimientos"])
+    vacia = vista_previa_requerimientos_de(base)
+    assert vacia is not None
+    assert [getattr(vacia, k) for k in RESUMEN_72] == [None] * 6
+    con = vista_previa_requerimientos_de({**base, **RESUMEN_72})
+    assert con is not None
+    assert {k: getattr(con, k) for k in RESUMEN_72} == RESUMEN_72
+    raro = vista_previa_requerimientos_de(
+        {
+            **base,
+            "copia_ci_vencidos": True,
+            "copia_ci_respondidos": "2",
+            "dia_resumen": 1,
+            "proximo_resumen": 5,
+            "ultimo_resumen": None,
+            "columna_72": "si",
+        }
+    )
+    assert raro is not None
+    assert [getattr(raro, k) for k in RESUMEN_72] == [None] * 6
+
+
+def test_vista_previa_de_requerimientos_pasa_lo_del_72(monkeypatch: pytest.MonkeyPatch) -> None:
+    """La ruta devuelve los campos del resumen cada 5 días igual que la función; sin ellos, no los inventa."""
+    monkeypatch.setitem(
+        RESPUESTAS_SIMULADAS, "avisos-requerimientos", {**RESPUESTAS_SIMULADAS["avisos-requerimientos"], **RESUMEN_72}
+    )
+    e = _Entorno()
+    for c in e.cliente():
+        r = c.get(f"{SISTEMA}/avisos-requerimientos/vista-previa", headers=e.h(Rol.ADMIN))
+        assert r.status_code == 200
+        assert {k: r.json()[k] for k in RESUMEN_72} == RESUMEN_72
+
+
+def test_vista_previa_de_requerimientos_sin_lo_del_72_no_lo_inventa(entorno: _Entorno, cliente: TestClient) -> None:
+    r = cliente.get(f"{SISTEMA}/avisos-requerimientos/vista-previa", headers=entorno.h(Rol.ADMIN))
+    assert r.status_code == 200
+    assert not set(RESUMEN_72) & set(r.json())
 
 
 @pytest.mark.parametrize("rol", [Rol.ALCALDE, Rol.CONTROL_INTERNO, Rol.SECRETARIO, Rol.ENLACE])

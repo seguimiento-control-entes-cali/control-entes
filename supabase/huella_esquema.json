@@ -977,6 +977,13 @@
     },
     {
       "nula": true,
+      "tipo": "date",
+      "tabla": "config",
+      "columna": "avisos_req_ultimo_resumen",
+      "defecto": null
+    },
+    {
+      "nula": true,
       "tipo": "timestamp with time zone",
       "tabla": "config",
       "columna": "avisos_ultimo",

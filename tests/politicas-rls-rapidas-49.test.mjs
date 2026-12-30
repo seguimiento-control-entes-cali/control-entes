@@ -41,8 +41,8 @@ const DESHACER_49 = leerConsulta('deshacer_49.sql');
 const LECTURA_49 = leerConsulta('lectura_previa_49.sql');
 // Sin el 60 (agrega la política pm_motivos_read, ya escrita con (select current_rol()): 60:161-162) ni el 66 (agrega
 // req_avisos_leer, también ya escrita con (select public.current_rol()): 66, sección 3): mismas 73.
-const ANTES = instaladorSin(['49', '60', '66', '68', '69', '71']);
-const COMPLETO = instaladorSin(['60', '66', '68', '69', '71']);
+const ANTES = instaladorSin(['49', '60', '66', '68', '69', '71', '72']);
+const COMPLETO = instaladorSin(['60', '66', '68', '69', '71', '72']);
 
 ok(!/drop/i.test(SCRIPT_49) && !/drop/i.test(DESHACER_49) && !/drop/i.test(LECTURA_49),
   'el 49, su reversa y su lectura previa no contienen la palabra que rechaza el conector de Supabase');

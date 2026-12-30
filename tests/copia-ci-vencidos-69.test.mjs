@@ -115,7 +115,7 @@ const intentar = async (d, sql) => {
 if (!ANTES) {
   const d = await abrirPglite('script 69 sin el 68');
   await d.exec(DEFECTO_SUPABASE);
-  await d.exec(instaladorSin(['68', '69']));
+  await d.exec(instaladorSin(['68', '69', '72']));
   let error = '';
   try {
     await d.exec(TEXTO_69);
@@ -133,7 +133,7 @@ if (!ANTES) {
 if (!ANTES) {
   const d = await abrirPglite('script 69 sin el 66');
   await d.exec(DEFECTO_SUPABASE);
-  await d.exec(instaladorSin(['66', '68', '69']));
+  await d.exec(instaladorSin(['66', '68', '69', '72']));
   let error = '';
   try {
     await d.exec(TEXTO_69);

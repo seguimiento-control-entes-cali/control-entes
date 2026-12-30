@@ -67,6 +67,7 @@ _COLUMNAS_POR_RELACION_TEXTO: Final = {
         "avisos_req_copia_ci",
         "avisos_req_ultimo",
         "avisos_req_ultimo_detalle",
+        "avisos_req_ultimo_resumen",
         "avisos_ultimo",
         "avisos_ultimo_detalle",
         "correo_disciplinario",

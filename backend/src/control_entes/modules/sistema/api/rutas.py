@@ -84,6 +84,7 @@ class ConfiguracionGeneralRespuesta(BaseModel):
     avisos_req_ultimo: str | None = None
     avisos_req_ultimo_detalle: str | None = None
     avisos_req_a_dependencias: bool | None = None
+    avisos_req_ultimo_resumen: str | None = None
     firmante_planes_nombre: str | None = None
     firmante_planes_cargo: str | None = None
 
@@ -167,6 +168,13 @@ class VistaPreviaRequerimientosRespuesta(BaseModel):
     # Script 68: solo llegan si la función los da (una función anterior al 68 no los trae)
     a_dependencias: bool | None = None
     columna_68: bool | None = None
+    # Scripts 69 y 72 (resumen cada 5 días a Control Interno): solo llegan si la función los da
+    copia_ci_vencidos: int | None = None
+    copia_ci_respondidos: int | None = None
+    dia_resumen: bool | None = None
+    proximo_resumen: str | None = None
+    ultimo_resumen: str | None = None
+    columna_72: bool | None = None
 
 
 class ArchivoRespaldoRespuesta(BaseModel):
@@ -383,6 +391,19 @@ async def vista_previa_avisos_requerimientos(
         respuesta.a_dependencias = v.a_dependencias
     if v.columna_68 is not None:
         respuesta.columna_68 = v.columna_68
+    # Scripts 69 y 72: igual, solo los que la función dio (campo por campo: el candado de SQL no admite getattr)
+    if v.copia_ci_vencidos is not None:
+        respuesta.copia_ci_vencidos = v.copia_ci_vencidos
+    if v.copia_ci_respondidos is not None:
+        respuesta.copia_ci_respondidos = v.copia_ci_respondidos
+    if v.dia_resumen is not None:
+        respuesta.dia_resumen = v.dia_resumen
+    if v.proximo_resumen is not None:
+        respuesta.proximo_resumen = v.proximo_resumen
+    if v.ultimo_resumen is not None:
+        respuesta.ultimo_resumen = v.ultimo_resumen
+    if v.columna_72 is not None:
+        respuesta.columna_72 = v.columna_72
     return respuesta
 
 
