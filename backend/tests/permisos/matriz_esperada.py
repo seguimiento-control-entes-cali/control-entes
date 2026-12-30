@@ -552,26 +552,44 @@ MATRIZ: Final[tuple[FilaMatriz, ...]] = (
         peticion=f"/api/v1/requerimientos/{UUID_INEXISTENTE}/reapertura",
         json={"motivo": "Motivo ficticio de la matriz"},
     ),
-    # Script 70: «Cerrar con ORFEO» es solo del Super administrador. La revisión de un ORFEO que no existe responde 200
+    # Script 70 y 71: «Cerrar con ORFEO» es del Super administrador y de Control Interno. La revisión de un ORFEO que no
+    # existe responde 200
     # (la línea dice «no_encontrado»); cerrarlo, 422 sin cambiar nada (todo o nada).
     FilaMatriz(
         "POST",
         "/api/v1/requerimientos/cierre-orfeo/revision",
-        "roles: admin",
+        "roles: admin, control_interno",
         usa_base=True,
-        esperado=_con_rol(200, SOLO_ADMIN),
+        esperado=_con_rol(200, SUPERVISA_PLANES),
         json={"lineas": [{"entrada": "900000000000000999", "salida": "910000000000000999"}]},
     ),
     FilaMatriz(
         "POST",
         "/api/v1/requerimientos/cierre-orfeo",
-        "roles: admin",
+        "roles: admin, control_interno",
         usa_base=True,
-        esperado=_con_rol(422, SOLO_ADMIN),
+        esperado=_con_rol(422, SUPERVISA_PLANES),
         json={
             "lineas": [{"entrada": "900000000000000999", "salida": "910000000000000999"}],
             "motivo": "Motivo ficticio de la matriz",
         },
+    ),
+    # Script 71: «Conectar con ORFEO» (Super administrador y Control Interno). Pedir deja una solicitud en cola, o
+    # devuelve la que ya hay (200, nunca dos activas); leer la última responde 200.
+    FilaMatriz(
+        "POST",
+        "/api/v1/requerimientos/orfeo/solicitudes",
+        "roles: admin, control_interno",
+        usa_base=True,
+        esperado=_con_rol(200, SUPERVISA_PLANES),
+        json={},
+    ),
+    FilaMatriz(
+        "GET",
+        "/api/v1/requerimientos/orfeo/solicitudes/ultima",
+        "roles: admin, control_interno",
+        usa_base=True,
+        esperado=_con_rol(200, SUPERVISA_PLANES),
     ),
     FilaMatriz(
         "POST",

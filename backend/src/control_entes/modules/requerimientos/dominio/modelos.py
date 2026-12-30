@@ -326,6 +326,14 @@ class RepositorioRequerimientos(Protocol):
         """``cerrar_con_orfeo`` (script 70, todo o nada). Si la base lo rechaza, lanza un error de negocio."""
         ...
 
+    async def solicitar_revision_orfeo(self) -> dict[str, object]:
+        """``solicitar_revision_orfeo`` (script 71): la solicitud en cola (nueva o la que ya había)."""
+        ...
+
+    async def ultima_solicitud_orfeo(self) -> dict[str, object] | None:
+        """La última fila de ``orfeo_solicitudes`` que la política deja ver (script 71), o ``None``."""
+        ...
+
 
 class AlmacenSoportes(Protocol):
     async def subir(self, ruta: str, contenido: bytes) -> None:

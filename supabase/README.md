@@ -152,6 +152,16 @@ campo de `hist_key` (puede traer dos separados por « - »). Si se respondió co
 `consultas/lectura_previa_70.sql`; reversa: `consultas/deshacer_70.sql`. Va en el 00. Detalle en
 [docs/backend/SCRIPT_70.md](../docs/backend/SCRIPT_70.md). Sin ejecutar.
 
+El 71 (pedido de Erika del 30-dic-2026): «Conectar con ORFEO». Tabla `orfeo_solicitudes` (cola de revisiones de ORFEO,
+una sola activa a la vez, con auditoría; NO va en la copia diaria: su historia queda en `audit_log`). El Super
+administrador con su código y Control Interno la piden desde el Centro de mando (`solicitar_revision_orfeo`); el asistente
+la toma y la termina SIN USUARIO, desde el SQL Editor o el conector (`tomar_solicitud_orfeo` y
+`terminar_solicitud_orfeo`, solo service_role y sin usuario). Además abre «Cerrar con ORFEO» del 70 a Control Interno
+(`revisar_cierre_orfeo` y `cerrar_con_orfeo` reemplazadas, con guarda de huella que acepta solo la versión del 70 o la
+del 71). Requiere el 70. Si se vuelve a ejecutar el 70, ejecutar el 71 después. No cambia datos. Sin «drop»: va con el
+conector. Lectura previa: `consultas/lectura_previa_71.sql`; reversa: `consultas/deshacer_71.sql`. Va en el 00. Detalle
+en [docs/backend/SCRIPT_71.md](../docs/backend/SCRIPT_71.md). Sin ejecutar.
+
 Instalar como está producción, sin el 24 (el 37 va: se ejecutó en producción el 27-dic-2026): `node scripts/generar-instalador.mjs --como-produccion`.
 
 Cómo se ejecutan (regla de las instrucciones del proyecto): primero en `control-entes-prueba`, después en

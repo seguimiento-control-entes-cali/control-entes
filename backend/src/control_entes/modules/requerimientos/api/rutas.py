@@ -14,8 +14,13 @@ Ruta → contrato de la 3.0 (``frontend/src/datos/contratos/index.ts:235-262``) 
 * ``POST /{id}/reapertura`` ``{motivo}`` → ``reabrir`` → solo admin (``reabrir_requerimiento``, script 63: exige
   además el código de verificación y el motivo; responde 204);
 * ``POST /cierre-orfeo/revision`` ``{lineas}`` (solo lee) → ``revisarCierreOrfeo`` y ``POST /cierre-orfeo``
-  ``{lineas, motivo}`` → ``cerrarConOrfeo`` → solo admin (``revisar_cierre_orfeo`` y ``cerrar_con_orfeo``, script 70:
-  cerrar con el radicado ORFEO de respuesta, sin PDF, con motivo, todo o nada);
+  ``{lineas, motivo}`` → ``cerrarConOrfeo`` → admin y control interno (``revisar_cierre_orfeo`` y
+  ``cerrar_con_orfeo``, script 70, abiertos a Control Interno por el 71: cerrar con el radicado ORFEO de respuesta, sin
+  PDF, con motivo, todo o nada);
+* ``POST /orfeo/solicitudes`` → ``solicitarRevisionOrfeo`` y ``GET /orfeo/solicitudes/ultima`` →
+  ``ultimaSolicitudOrfeo`` → admin y control interno (``solicitar_revision_orfeo`` y la política
+  ``orfeo_solicitudes_leer``, script 71: el botón «Conectar con ORFEO» deja una solicitud en cola; la atiende el
+  asistente, sin usuario, fuera de la API);
 * ``POST /soportes/enlace`` ``{path}`` (solo lee) → ``urlSoporte`` (:261) → cualquier rol (``soportes_read``,
   ``46:81-91``).
 
@@ -218,6 +223,39 @@ class CierreOrfeoRespuesta(BaseModel):
     requerimientos: list[CerradoConOrfeo]
 
 
+class SolicitudOrfeoRespuesta(BaseModel):
+    """Una fila de ``orfeo_solicitudes`` (script 71), con los mismos nombres que la base y la 3.0
+    (``frontend/src/dominio/solicitud-orfeo.ts``)."""
+
+    id: int
+    pedido_por: str | None
+    pedido_por_email: str
+    rol: str
+    pedido_at: str
+    estado: Literal["pendiente", "en_curso", "terminada", "fallida"]
+    iniciada_at: str | None
+    terminada_at: str | None
+    revisados: int | None
+    cerrados: int | None
+    nota: str | None
+
+
+class SolicitudOrfeoPedida(SolicitudOrfeoRespuesta):
+    """Respuesta de ``solicitar_revision_orfeo``: ``nueva`` es false si ya había una en cola o en curso."""
+
+    nueva: bool
+
+
+class UltimaSolicitudOrfeo(BaseModel):
+    solicitud: SolicitudOrfeoRespuesta | None
+
+
+class SolicitudOrfeoEntrada(BaseModel):
+    """Cuerpo vacío de ``POST /orfeo/solicitudes``: la base toma quién pide de la sesión. Campos desconocidos → 422."""
+
+    model_config = ConfigDict(extra="forbid")
+
+
 class RequerimientoCreado(BaseModel):
     id: str
 
@@ -396,12 +434,12 @@ async def reabrir(
 @router.post(
     "/cierre-orfeo/revision",
     response_model=RevisionCierreOrfeoRespuesta,
-    summary="Revisa una lista para «Cerrar con ORFEO», sin cambiar nada (solo Super administrador; script 70)",
+    summary="Revisa una lista para «Cerrar con ORFEO», sin cambiar nada (Super administrador y Control Interno; 71)",
 )
 async def revisar_cierre_orfeo(
     request: Request,
     cuerpo: RevisionCierreOrfeoEntrada,
-    contexto: Annotated[ContextoAcceso, acceso_roles(Rol.ADMIN)],
+    contexto: Annotated[ContextoAcceso, acceso_roles(Rol.ADMIN, Rol.CONTROL_INTERNO)],
 ) -> RevisionCierreOrfeoRespuesta:
     lineas = [linea.model_dump() for linea in cuerpo.lineas]
     return RevisionCierreOrfeoRespuesta.model_validate(
@@ -412,17 +450,44 @@ async def revisar_cierre_orfeo(
 @router.post(
     "/cierre-orfeo",
     response_model=CierreOrfeoRespuesta,
-    summary="Cierra con el radicado ORFEO de respuesta, sin PDF, con motivo (solo Super administrador; script 70)",
+    summary="Cierra con el radicado ORFEO de respuesta, sin PDF, con motivo (Super administrador y Control Interno)",
 )
 async def cerrar_con_orfeo(
     request: Request,
     cuerpo: CierreOrfeoEntrada,
-    contexto: Annotated[ContextoAcceso, acceso_roles(Rol.ADMIN)],
+    contexto: Annotated[ContextoAcceso, acceso_roles(Rol.ADMIN, Rol.CONTROL_INTERNO)],
 ) -> CierreOrfeoRespuesta:
     lineas = [linea.model_dump() for linea in cuerpo.lineas]
     return CierreOrfeoRespuesta.model_validate(
         await casos.cerrar_con_orfeo(_repositorio(request, contexto), lineas, cuerpo.motivo)
     )
+
+
+@router.post(
+    "/orfeo/solicitudes",
+    response_model=SolicitudOrfeoPedida,
+    summary="«Conectar con ORFEO»: deja una solicitud de revisión en cola (Super administrador y Control Interno)",
+)
+async def solicitar_revision_orfeo(
+    request: Request,
+    cuerpo: SolicitudOrfeoEntrada,
+    contexto: Annotated[ContextoAcceso, acceso_roles(Rol.ADMIN, Rol.CONTROL_INTERNO)],
+) -> SolicitudOrfeoPedida:
+    del cuerpo  # vacío a propósito
+    return SolicitudOrfeoPedida.model_validate(await casos.solicitar_revision_orfeo(_repositorio(request, contexto)))
+
+
+@router.get(
+    "/orfeo/solicitudes/ultima",
+    response_model=UltimaSolicitudOrfeo,
+    summary="Estado de la última solicitud de revisión de ORFEO (Super administrador y Control Interno; script 71)",
+)
+async def ultima_solicitud_orfeo(
+    request: Request,
+    contexto: Annotated[ContextoAcceso, acceso_roles(Rol.ADMIN, Rol.CONTROL_INTERNO)],
+) -> UltimaSolicitudOrfeo:
+    fila = await casos.ultima_solicitud_orfeo(_repositorio(request, contexto))
+    return UltimaSolicitudOrfeo(solicitud=None if fila is None else SolicitudOrfeoRespuesta.model_validate(fila))
 
 
 @router.post("/soportes/enlace", response_model=EnlaceSoporte, summary="Enlace temporal (5 minutos) del PDF de soporte")

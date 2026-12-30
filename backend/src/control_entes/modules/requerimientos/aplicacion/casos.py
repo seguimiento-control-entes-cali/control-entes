@@ -182,3 +182,14 @@ async def cerrar_con_orfeo(
     if error:
         raise DatosRechazados(error)
     return await repositorio.cerrar_con_orfeo(lineas, limpio)
+
+
+async def solicitar_revision_orfeo(repositorio: RepositorioRequerimientos) -> dict[str, object]:
+    """«Conectar con ORFEO» (script 71): deja una solicitud en cola, o devuelve la que ya está en cola o en curso. Quién
+    puede (admin con su código y Control Interno) lo vuelve a decidir la base; la ruta ya filtró el rol."""
+    return await repositorio.solicitar_revision_orfeo()
+
+
+async def ultima_solicitud_orfeo(repositorio: RepositorioRequerimientos) -> dict[str, object] | None:
+    """Estado de la última solicitud de revisión de ORFEO (script 71), tal como lo guarda la base."""
+    return await repositorio.ultima_solicitud_orfeo()
