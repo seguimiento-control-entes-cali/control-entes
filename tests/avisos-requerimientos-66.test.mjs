@@ -48,7 +48,7 @@ const U = {
 async function base({ completa = false, sin = [] } = {}) {
   const d = await abrirPglite('script 66');
   await d.exec(DEFECTO_SUPABASE);
-  await d.exec(instaladorSin([...(completa ? ['66', '68', '69'] : ['24', '66', '68', '69']), ...sin]));
+  await d.exec(instaladorSin([...(completa ? ['66', '68', '69', '72'] : ['24', '66', '68', '69', '72']), ...sin]));
   const [A] = (await d.query('select id from public.dependencias order by id limit 1')).rows.map(x => x.id);
   const [E1] = (await d.query('select id from public.entes order by id limit 1')).rows.map(x => x.id);
   d.DEP = { A };
@@ -237,7 +237,7 @@ if (!ANTES) {
   const { generar } = await import(new URL('../scripts/generar-instalador.mjs', import.meta.url).href);
   const d = await abrirPglite('script 66 como producción');
   await d.exec(DEFECTO_SUPABASE);
-  const sql = generar({ comoProduccion: true, tambienSin: ['66', '68', '69'] });
+  const sql = generar({ comoProduccion: true, tambienSin: ['66', '68', '69', '72'] });
   ok(/>{20} 65_[^ ]+\.sql <{20}/.test(sql) && />{20} 37_[^ ]+\.sql <{20}/.test(sql) && !/>{20} 66_/.test(sql), 'como producción: trae el 37 y el 65, sin el 66');
   await d.exec(sql);
   const LECTURA = leerConsulta('lectura_previa_66.sql');
