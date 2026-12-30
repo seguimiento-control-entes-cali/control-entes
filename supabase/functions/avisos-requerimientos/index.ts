@@ -6,16 +6,21 @@
 //     después del vencimiento, solo los de los últimos 7 días). Sin titular con correo, el aviso va solo a los
 //     administradores;
 //   * COPIA al enlace de Control Interno (correo de Configuración, vacío por defecto): un correo al día SOLO con los
-//     requerimientos que vencen dentro de exactamente 2 días hábiles. Nada de planes de mejoramiento (eso sigue en
+//     requerimientos que vencen dentro de exactamente 2 días hábiles (y, desde el 69, los vencidos). Nada de planes de mejoramiento (eso sigue en
 //     avisos-planes, sin cambios).
 //   * Script 68 (Erika, 29-dic-2026: «por ahora solo al enlace de Control Interno»): mientras
 //     config.avisos_req_a_dependencias no sea true (falso por defecto, o la columna sin crear), SOLO sale la copia al
 //     enlace de Control Interno: no se envía ni se reserva ningún aviso de dependencia. Sin correo del enlace, nada.
+//   * Script 69 (Erika, 29-dic-2026): la copia al enlace de Control Interno trae también los requerimientos VENCIDOS sin
+//     respuesta (desde el menor entre el primer día del mes y hace 7 días), con su dependencia y los días que lleva
+//     vencido cada uno; cada vencido se le informa una sola vez por fecha límite (tipo 'copia_ci_vencido' en req_avisos).
+//     Si el 69 no está (la restricción de req_avisos rechaza ese tipo), los vencidos NO se envían (no se pueden reservar y
+//     se repetirían cada día) y la respuesta lo dice en restriccion_69 = false.
 // Las reglas están en ./reglas.js (pruebas en tests/avisos-requerimientos.test.cjs).
 //
 // Quién la llama:
 //   * La tarea programada (supabase/67_programar_avisos_requerimientos.sql, siempre creada APAGADA), de lunes a viernes
-//     a las 7:05 a. m., con el encabezado x-cron-clave igual al secreto RESUMEN_CLAVE. Solo envía si el aviso está
+//     a las 8:00 a. m. de Colombia ('0 13 * * 1-5'), con el encabezado x-cron-clave igual al secreto RESUMEN_CLAVE. Solo envía si el aviso está
 //     activo en Configuración (APAGADO por defecto) y si hoy es día hábil.
 //   * El Super administrador desde la app, con su sesión y su código de dos pasos, en modo "vista previa": muestra lo
 //     que se enviaría hoy y no envía nada.
@@ -27,8 +32,9 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2.45.4';
 import { SMTPClient } from 'https://deno.land/x/denomailer@1.6.0/mod.ts';
 import {
-  armarCopiaCi, armarCorreo, claveAviso, copiaValida, correosAdministradores, debeCorrer, desdeFecha, destinatarios,
-  elegirAvisos, enviarADependencias, faltaColumna68, hastaFecha, hoyColombia, planEnvio, porDependencia, titularDe
+  armarCopiaCi, armarCorreo, claveAviso, copiaValida, correosAdministradores, debeCorrer, destinatarios,
+  desdeLectura, elegirAvisos, enviarADependencias, faltaColumna68, faltaRestriccion69, hastaFecha, hoyColombia, planEnvio, porDependencia,
+  titularDe
 } from './reglas.js';
 
 const CORS = {
@@ -100,15 +106,16 @@ Deno.serve(async req => {
   const copiaCi = String(cfg?.avisos_req_copia_ci ?? '').trim().toLowerCase();
   if (!copiaValida(copiaCi)) return responder({ error: 'El correo del enlace de Control Interno debe ser @cali.gov.co.' }, 500);
 
-  // 3. Datos: solo los requerimientos abiertos con fecha límite entre hace 7 días y dentro de 15
+  // 3. Datos: solo los requerimientos abiertos con fecha límite entre el inicio de la ventana de vencidos (el menor entre
+  // el primer día del mes y hace 7 días; script 69) y dentro de 15 días
   const [deps, dir, reqs, entes, perfiles, envs] = await Promise.all([
     db.from('dependencias').select('id, nombre, activo'),
     db.from('directorio').select('organismo, cargo, nombre, correo'),
     db.from('requerimientos').select('id, radicado, asunto, fecha_limite, ente_id, dependencia_id, estado')
-      .eq('estado', 'abierto').gte('fecha_limite', desdeFecha(hoy)).lte('fecha_limite', hastaFecha(hoy)),
+      .eq('estado', 'abierto').gte('fecha_limite', desdeLectura(hoy)).lte('fecha_limite', hastaFecha(hoy)),
     db.from('entes').select('id, nombre'),
     db.from('profiles').select('email, rol, activo').eq('rol', 'admin').eq('activo', true),
-    db.from('req_avisos').select('requerimiento_id, tipo, fecha_limite').gte('fecha_limite', desdeFecha(hoy))
+    db.from('req_avisos').select('requerimiento_id, tipo, fecha_limite').gte('fecha_limite', desdeLectura(hoy))
   ]);
   for (const r of [deps, dir, reqs, entes, perfiles, envs]) if (r.error) return responder({ error: r.error.message }, 500);
   const depN = new Map((deps.data ?? []).map(d => [d.id, d]));
@@ -129,14 +136,18 @@ Deno.serve(async req => {
       return { dependencia: d?.nombre ?? `Dependencia ${id}`, previo: g.previo.length, vencido: g.vencido.length, correo: t?.correo ?? '' };
     });
     return responder({ ok: true, vista_previa: true, hoy, dia_habil: debeCorrer(hoy), activo: !!cfg?.avisos_req_activo,
-      copia_ci: copiaCi, copia_ci_requerimientos: copiaCi ? elegidos.copiaCi.length : 0, administradores: admins,
+      copia_ci: copiaCi, copia_ci_requerimientos: copiaCi ? elegidos.copiaCi.length : 0,
+      copia_ci_vencidos: copiaCi ? elegidos.copiaCiVencido.length : 0, administradores: admins,
       dependencias: lista, sin_dependencia: elegidos.sinDependencia.length, a_dependencias: aDependencias, columna_68: columna68 });
   }
 
   const SMTP_USER = (Deno.env.get('SMTP_USER') ?? '').toLowerCase();
   const SMTP_PASS = Deno.env.get('SMTP_PASS') ?? '';
-  const resultado = { enviados: 0, avisos: 0, copiaCi: 0, sinCorreo: [] as string[], errores: [] as string[], sinDependencia: elegidos.sinDependencia.length };
-  const hayCopia = plan.copia.length > 0;
+  const resultado = { enviados: 0, avisos: 0, copiaCi: 0, copiaCiVencidos: 0, sinCorreo: [] as string[], errores: [] as string[],
+    sinDependencia: elegidos.sinDependencia.length };
+  // Script 69: si la restricción de req_avisos aún no acepta 'copia_ci_vencido', queda en false y los vencidos no salen
+  let restriccion69 = true;
+  const hayCopia = plan.copia.length > 0 || plan.copiaVencido.length > 0;
   if ((grupos.size || hayCopia) && (!SMTP_USER || !SMTP_PASS)) return responder({ error: 'Faltan los secretos SMTP_USER y SMTP_PASS de la función.' }, 500);
 
   // Reserva: solo quedan las filas que nadie había registrado (otra ejecución el mismo día no las repite)
@@ -188,32 +199,54 @@ Deno.serve(async req => {
         }
       }
 
-      // 5. La copia al enlace de Control Interno: un solo correo, solo lo que vence en exactamente 2 días hábiles
+      // 5. La copia al enlace de Control Interno: un solo correo con lo que vence en exactamente 2 días hábiles y los
+      //    vencidos sin respuesta (script 69). Cada parte se reserva aparte: si la de vencidos falla, sale solo la otra.
       if (hayCopia) {
-        const filas: Fila[] = elegidos.copiaCi.map(r => ({
-          requerimiento_id: r.id, tipo: 'copia_ci', fecha_limite: String(r.fecha_limite).slice(0, 10),
+        const filasDe = (lista: typeof plan.copia, tipo: string): Fila[] => lista.map(r => ({
+          requerimiento_id: r.id, tipo, fecha_limite: String(r.fecha_limite).slice(0, 10),
           dependencia_id: r.dependencia_id ?? null, correo: copiaCi, copia: ''
         }));
-        const { data: reservadas, error: eRes } = await reservar(filas);
-        if (eRes) resultado.errores.push(`Copia a Control Interno: ${eRes.message}`);
-        else {
-          const ok = new Set((reservadas ?? []).map(x => x.requerimiento_id));
-          const lista = elegidos.copiaCi.filter(r => ok.has(r.id));
-          if (lista.length) {
-            const correo = armarCopiaCi({ requerimientos: lista, dependencias: depN, entes: enteN, sitio: SITIO, hoy, aDependencias });
-            try {
-              await smtp.send({ from: `Despacho del Alcalde <${SMTP_USER}>`, to: copiaCi, subject: correo.asunto, content: correo.texto, html: correo.html });
-              resultado.enviados++;
-              resultado.copiaCi = correo.n;
-              await db.from('notificaciones').insert({
-                organismo: 'Control Interno', destinatario: '', telefono: '', correo: copiaCi, canal: 'correo',
-                plantilla: 'Copia a Control Interno: vencen en 2 días hábiles', n_items: correo.n, mensaje: correo.texto, enviado_por: null
-              });
-            } catch (e) {
-              await db.from('req_avisos').delete().in('id', (reservadas ?? []).map(x => x.id));
-              resultado.errores.push(`Copia a Control Interno: ${(e as Error).message}`);
-              console.error('Error enviando la copia a', copiaCi, '-', (e as Error).message);
-            }
+        const ids: number[] = [];
+        let lista: typeof plan.copia = [], vencidos: typeof plan.copia = [];
+        if (plan.copia.length) {
+          const { data: reservadas, error: eRes } = await reservar(filasDe(plan.copia, 'copia_ci'));
+          if (eRes) resultado.errores.push(`Copia a Control Interno: ${eRes.message}`);
+          else {
+            const ok = new Set((reservadas ?? []).map(x => x.requerimiento_id));
+            lista = plan.copia.filter(r => ok.has(r.id));
+            ids.push(...(reservadas ?? []).map(x => x.id));
+          }
+        }
+        if (plan.copiaVencido.length) {
+          const { data: reservadas, error: eRes } = await reservar(filasDe(plan.copiaVencido, 'copia_ci_vencido'));
+          if (eRes) {
+            // Sin reserva no se envían: se repetirían cada día
+            if (faltaRestriccion69(eRes)) {
+              restriccion69 = false;
+              resultado.errores.push('Copia a Control Interno: falta ejecutar supabase/69_copia_ci_vencidos.sql; los vencidos no se enviaron.');
+            } else resultado.errores.push(`Copia a Control Interno (vencidos): ${eRes.message}`);
+          } else {
+            const ok = new Set((reservadas ?? []).map(x => x.requerimiento_id));
+            vencidos = plan.copiaVencido.filter(r => ok.has(r.id));
+            ids.push(...(reservadas ?? []).map(x => x.id));
+          }
+        }
+        if (lista.length || vencidos.length) {
+          const correo = armarCopiaCi({ requerimientos: lista, vencidos, dependencias: depN, entes: enteN, sitio: SITIO, hoy, aDependencias });
+          try {
+            await smtp.send({ from: `Despacho del Alcalde <${SMTP_USER}>`, to: copiaCi, subject: correo.asunto, content: correo.texto, html: correo.html });
+            resultado.enviados++;
+            resultado.copiaCi = lista.length;
+            resultado.copiaCiVencidos = vencidos.length;
+            await db.from('notificaciones').insert({
+              organismo: 'Control Interno', destinatario: '', telefono: '', correo: copiaCi, canal: 'correo',
+              plantilla: vencidos.length ? 'Copia a Control Interno: por vencer y vencidos' : 'Copia a Control Interno: vencen en 2 días hábiles',
+              n_items: correo.n, mensaje: correo.texto, enviado_por: null
+            });
+          } catch (e) {
+            await db.from('req_avisos').delete().in('id', ids);
+            resultado.errores.push(`Copia a Control Interno: ${(e as Error).message}`);
+            console.error('Error enviando la copia a', copiaCi, '-', (e as Error).message);
           }
         }
       }
@@ -226,14 +259,14 @@ Deno.serve(async req => {
   await evento(resultado.errores.length ? 'error' : 'info',
     resultado.errores.length
       ? `Aviso de requerimientos con ${resultado.errores.length} error(es)`
-      : `Aviso de requerimientos: ${resultado.enviados} correo(s), ${resultado.avisos} aviso(s), ${resultado.copiaCi} en la copia a Control Interno`,
+      : `Aviso de requerimientos: ${resultado.enviados} correo(s), ${resultado.avisos} aviso(s), ${resultado.copiaCi} por vencer y ${resultado.copiaCiVencidos} vencido(s) en la copia a Control Interno`,
     { errores: resultado.errores.slice(0, 10), error: resultado.errores[0] ?? null, sinCorreo: resultado.sinCorreo, sinDependencia: resultado.sinDependencia, hoy,
-      aDependencias, columna68 },
+      aDependencias, columna68, restriccion69 },
     usuario);
   await db.from('config').update({
     avisos_req_ultimo: new Date().toISOString(),
     avisos_req_ultimo_detalle: (aDependencias ? '' : 'Solo al enlace de Control Interno: ') +
-      `${resultado.enviados} correos, ${resultado.avisos} avisos, ${resultado.copiaCi} en la copia a Control Interno; ${resultado.sinCorreo.length} dependencias sin titular con correo; ${resultado.errores.length} errores`
+      `${resultado.enviados} correos, ${resultado.avisos} avisos, ${resultado.copiaCi} por vencer y ${resultado.copiaCiVencidos} vencidos en la copia a Control Interno; ${resultado.sinCorreo.length} dependencias sin titular con correo; ${resultado.errores.length} errores`
   }).eq('id', 1);
-  return responder({ ok: true, hoy, ...resultado, a_dependencias: aDependencias, columna_68: columna68, ...(plan.nota ? { nota: plan.nota } : {}) });
+  return responder({ ok: true, hoy, ...resultado, a_dependencias: aDependencias, columna_68: columna68, restriccion_69: restriccion69, ...(plan.nota ? { nota: plan.nota } : {}) });
 });

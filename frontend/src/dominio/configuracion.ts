@@ -98,7 +98,7 @@ export function validarCopiaControlInterno(copia: string): { copia: string; erro
 }
 export const textoAvisosRequerimientosGuardado = (activo: boolean) =>
   activo
-    ? 'Aviso de vencimiento de requerimientos activado: se enviará de lunes a viernes a las 7:05 a. m.'
+    ? 'Aviso de vencimiento de requerimientos activado: se enviará de lunes a viernes a las 8:00 a. m.'
     : 'Aviso de vencimiento de requerimientos desactivado';
 /** Script 68: a quién va el aviso. Sin la columna (68 sin ejecutar), la función lo envía solo a Control Interno. */
 export const textoDestinoAvisoRequerimientos = (aDependencias: boolean) =>

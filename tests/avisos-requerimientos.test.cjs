@@ -103,7 +103,7 @@ const leer = f => fs.readFileSync(path.join(RAIZ, f), 'utf8');
     assert.deepStrictEqual(ids(elegir('2026-11-11', L).vencido), ['sab7']); ok(); // pasó de 7 días: sale
     assert.deepStrictEqual(ids(elegir('2026-11-04', L, new Set([R.claveAviso('mar3', 'vencido', '2026-11-03')])).vencido), []); ok();
     assert.deepStrictEqual(ids(elegir('2026-11-04', L).copiaCi), ['sab7']); ok(); // el del sábado (2 hábiles) sí; el vencido no
-    assert.deepStrictEqual(elegir('2026-11-05', [req('mar3', '2026-11-03')]).copiaCi, []); ok(); // los vencidos NUNCA van en la copia
+    assert.deepStrictEqual(elegir('2026-11-05', [req('mar3', '2026-11-03')]).copiaCi, []); ok(); // la parte de 2 hábiles no trae vencidos (van aparte, en copiaCiVencido: script 69)
   }
   {
     // Cerrados y sin fecha: nunca. Sin dependencia: no se avisa a nadie por dependencia, pero se cuenta; la copia sí
@@ -179,7 +179,7 @@ const leer = f => fs.readFileSync(path.join(RAIZ, f), 'utf8');
     assert.ok(i("onConflict: 'requerimiento_id,tipo,fecha_limite', ignoreDuplicates: true") < i('await smtp.send(')); ok();
     assert.ok(i('await smtp.send(') < i(".from('req_avisos').delete()")); ok(); // si falla, libera
     assert.ok(i('if (vistaPrevia) {') < i('await smtp.send(') && /vista_previa: true/.test(f)); ok(); // la vista previa no envía
-    assert.ok(f.includes("tipo: 'copia_ci'") && f.includes('to: copiaCi,') && !/cc: copiaCi/.test(f)); ok(); // copia en correo aparte
+    assert.ok(f.includes("filasDe(plan.copia, 'copia_ci')") && f.includes('to: copiaCi,') && !/cc: copiaCi/.test(f)); ok(); // copia en correo aparte
     assert.ok(f.includes("from './reglas.js'") && !/pm_avisos|pm_acciones/.test(f)); ok(); // no depende del 24 ni de planes
     assert.ok(f.includes(".eq('estado', 'abierto')")); ok();
     // avisos-planes no cambió: sin copia nueva a Control Interno
@@ -206,7 +206,7 @@ const leer = f => fs.readFileSync(path.join(RAIZ, f), 'utf8');
     const fnRespaldo = leer('supabase/functions/respaldo/index.ts');
     assert.ok(/\['req_avisos', 'id'\]/.test(fnRespaldo) && /req_avisos: 'supabase\/66_avisos_requerimientos\.sql'/.test(fnRespaldo)); ok();
     const codigo67 = s67.replace(/--.*$/gm, '');
-    assert.ok(/'5 12 \* \* 1-5'/.test(codigo67) && /active := false\)/.test(codigo67) && !/active := true/.test(codigo67)); ok(); // siempre apagada
+    assert.ok(/'0 13 \* \* 1-5'/.test(codigo67) && /active := false\)/.test(codigo67) && !/active := true/.test(codigo67)); ok(); // siempre apagada
     assert.ok(/vault\.decrypted_secrets/.test(s67) && !/https?:\/\/[a-z]/.test(codigo67)); ok(); // sin dirección escrita
     const { EXCLUIDOS } = await import(pathToFileURL(path.join(RAIZ, 'scripts', 'generar-instalador.mjs')).href);
     assert.ok('67' in EXCLUIDOS && !('66' in EXCLUIDOS)); ok(); // el 66 va en el instalador; el 67 aparte
@@ -219,7 +219,8 @@ const leer = f => fs.readFileSync(path.join(RAIZ, f), 'utf8');
     assert.ok(!/from '\.\/reglas\.js'/.test(unido) && unido.includes('inicio de ./reglas.js')); ok();
     assert.ok(!/^export /m.test(unido)); ok();
     for (const f of ['elegirAvisos', 'armarCorreo', 'armarCopiaCi', 'claveAviso', 'copiaValida', 'correosAdministradores', 'debeCorrer',
-      'desdeFecha', 'destinatarios', 'hastaFecha', 'hoyColombia', 'porDependencia', 'titularDe'])
+      'desdeFecha', 'destinatarios', 'hastaFecha', 'hoyColombia', 'porDependencia', 'titularDe', 'desdeVencidosCi', 'desdeLectura', 'diasVencido',
+      'textoVencido', 'faltaRestriccion69'])
       assert.ok(new RegExp(`^(const|function) ${f}\\b`, 'm').test(unido), `falta ${f}`), ok();
     const m = require('module');
     if (typeof m.stripTypeScriptTypes === 'function') {
@@ -254,8 +255,10 @@ const leer = f => fs.readFileSync(path.join(RAIZ, f), 'utf8');
     const nada = R.planEnvio({ elegidos: el, aDependencias: false, copiaCi: '' });
     assert.ok(nada.grupos.size === 0 && nada.copia.length === 0 && /no hay correo del enlace/.test(nada.nota)); ok();
     // false y hoy nada a 2 hábiles exactos: nada, con nota
-    const vacia = R.planEnvio({ elegidos: elegir('2026-11-04', [req('mar3', '2026-11-03')]), aDependencias: false, copiaCi: 'enlace.ci@cali.gov.co' });
-    assert.ok(vacia.grupos.size === 0 && vacia.copia.length === 0 && /exactamente 2 días hábiles/.test(vacia.nota)); ok();
+    // (script 69: el vencido mar3 ya se informó a Control Interno, así que tampoco hay vencidos nuevos)
+    const yaCi = new Set([R.claveAviso('mar3', 'copia_ci_vencido', '2026-11-03')]);
+    const vacia = R.planEnvio({ elegidos: elegir('2026-11-04', [req('mar3', '2026-11-03')], yaCi), aDependencias: false, copiaCi: 'enlace.ci@cali.gov.co' });
+    assert.ok(vacia.grupos.size === 0 && vacia.copia.length === 0 && vacia.copiaVencido.length === 0 && /exactamente 2 días hábiles/.test(vacia.nota)); ok();
     // true y sin copia: grupos sí, copia no, sin nota
     const sinCopia = R.planEnvio({ elegidos: el, aDependencias: true, copiaCi: '' });
     assert.deepStrictEqual([sinCopia.grupos.size, sinCopia.copia.length, sinCopia.nota], [2, 0, '']); ok();
@@ -283,6 +286,119 @@ const leer = f => fs.readFileSync(path.join(RAIZ, f), 'utf8');
     const unido = unir('avisos-requerimientos');
     for (const fn of ['enviarADependencias', 'faltaColumna68', 'planEnvio'])
       assert.ok(new RegExp(`^(const|function) ${fn}\\b`, 'm').test(unido), `falta ${fn}`), ok();
+  }
+
+  // --- 10. Script 69 (decisión de Erika del 29-dic-2026): la copia a Control Interno trae también los VENCIDOS del mes
+  {
+    // Ventana: el menor entre el primer día del mes y hoy menos 7 días
+    assert.strictEqual(R.desdeVencidosCi('2026-12-30'), '2026-12-01'); ok();
+    assert.strictEqual(R.desdeVencidosCi('2027-01-04'), '2026-12-28'); ok(); // inicio de mes: alcanza el final de diciembre
+    assert.strictEqual(R.desdeVencidosCi('2026-12-03'), '2026-11-26'); ok();
+    assert.strictEqual(R.desdeVencidosCi('2026-12-15'), '2026-12-01'); ok();
+    assert.strictEqual(R.desdeLectura('2026-12-30'), '2026-12-01'); ok(); // la lectura alcanza a todo diciembre
+    assert.strictEqual(R.desdeLectura('2026-11-04'), '2026-10-28'); ok(); // y nunca menos que los 7 días de las dependencias
+    for (let d = new Date(Date.UTC(2024, 0, 1)); d.getUTCFullYear() <= 2031; d.setUTCDate(d.getUTCDate() + 1)) {
+      const hoy = d.toISOString().slice(0, 10);
+      assert.ok(R.desdeLectura(hoy) <= R.desdeFecha(hoy) && R.desdeLectura(hoy) <= R.desdeVencidosCi(hoy), 'lectura corta el ' + hoy);
+    }
+    ok();
+    // Días de vencido, contados a mano sobre el calendario de diciembre de 2026 (8 y 25 festivos; 5-6, 12-13, 19-20, 26-27 fin de semana)
+    const D = (fin, hoy) => { const x = R.diasVencido(fin, hoy); return [x.habiles, x.calendario]; };
+    assert.deepStrictEqual(D('2026-12-01', '2026-12-30'), [19, 29]); ok();
+    assert.deepStrictEqual(D('2026-12-04', '2026-12-30'), [16, 26]); ok(); // viernes: salta el fin de semana
+    assert.deepStrictEqual(D('2026-12-07', '2026-12-30'), [15, 23]); ok(); // el martes 8 (festivo) no cuenta
+    assert.deepStrictEqual(D('2026-12-21', '2026-12-30'), [6, 9]); ok();
+    assert.deepStrictEqual(D('2026-12-22', '2026-12-30'), [5, 8]); ok();
+    assert.deepStrictEqual(D('2026-12-23', '2026-12-30'), [4, 7]); ok(); // el viernes 25 (festivo) no cuenta
+    assert.deepStrictEqual(D('2026-12-25', '2026-12-30'), [3, 5]); ok(); // venció un festivo
+    assert.deepStrictEqual(D('2026-12-28', '2026-12-30'), [2, 2]); ok();
+    assert.deepStrictEqual(D('2026-12-29', '2027-01-04'), [3, 6]); ok(); // 30, 31 y 4 (el 1-ene festivo y el fin de semana no)
+    assert.deepStrictEqual(D('2026-12-30', '2026-12-30'), [0, 0]); ok(); // vence hoy: aún no está vencido
+    assert.strictEqual(R.textoVencido('2026-12-28', '2026-12-30'), 'vencido hace 2 días hábiles (2 días calendario)'); ok();
+    assert.strictEqual(R.textoVencido('2026-12-29', '2026-12-30'), 'vencido hace 1 día hábil (1 día calendario)'); ok();
+
+    // El 30-dic-2026: entran todos los vencidos de diciembre y NO el de noviembre; el que vence hoy tampoco
+    const DIC = ['01', '04', '07', '21', '22', '23', '25', '28'];
+    const L = [...DIC.map(d => req('d' + d, '2026-12-' + d)), req('nov27', '2026-11-27'), req('hoy30', '2026-12-30'),
+      req('ene4', '2027-01-04'), req('sinDep', '2026-12-15', { dependencia_id: null }), req('cerrado', '2026-12-10', { estado: 'cerrado' })];
+    const r = elegir('2026-12-30', L);
+    assert.deepStrictEqual(r.copiaCiVencido.map(x => x.id), ['d01', 'd04', 'd07', 'sinDep', 'd21', 'd22', 'd23', 'd25', 'd28']); ok(); // del más antiguo al más reciente
+    assert.ok(!r.copiaCiVencido.some(x => x.id === 'nov27' || x.id === 'hoy30' || x.id === 'cerrado')); ok();
+    assert.deepStrictEqual(ids(r.copiaCi), ['ene4']); ok(); // la parte de 2 hábiles sigue igual (30-dic → 4-ene: 31 y 4)
+    // Cada vencido una sola vez por fecha límite: con su reserva, no vuelve; con otra fecha límite (corregida), sí
+    const ya = new Set(DIC.map(d => R.claveAviso('d' + d, 'copia_ci_vencido', '2026-12-' + d)));
+    assert.deepStrictEqual(elegir('2026-12-30', L, ya).copiaCiVencido.map(x => x.id), ['sinDep']); ok();
+    assert.deepStrictEqual(elegir('2026-12-31', [req('d28', '2026-12-28')], ya).copiaCiVencido, []); ok();
+    assert.deepStrictEqual(elegir('2026-12-31', [req('d28', '2026-12-29')], ya).copiaCiVencido.map(x => x.id), ['d28']); ok();
+    // La reserva de la copia de 2 hábiles (copia_ci) no impide la de vencido (otro tipo)
+    assert.deepStrictEqual(elegir('2026-12-30', [req('d28', '2026-12-28')], new Set([R.claveAviso('d28', 'copia_ci', '2026-12-28')])).copiaCiVencido.map(x => x.id), ['d28']); ok();
+    // El 4-ene-2027 entra uno que venció el 29-dic (y no uno del 23-dic, fuera de la ventana)
+    const e = elegir('2027-01-04', [req('d29', '2026-12-29'), req('d23', '2026-12-23')]);
+    assert.deepStrictEqual(e.copiaCiVencido.map(x => x.id), ['d29']); ok();
+    // No dependen de la dependencia: el vencido sin dependencia va a Control Interno aunque no a una dependencia
+    assert.ok(r.copiaCiVencido.some(x => x.id === 'sinDep') && r.sinDependencia.every(x => x.id !== 'd01')); ok();
+
+    // planEnvio con las dependencias APAGADAS (68 en false): sin grupos de dependencia; la copia trae las dos partes
+    const p = R.planEnvio({ elegidos: r, aDependencias: false, copiaCi: 'enlace.ci@cali.gov.co' });
+    assert.deepStrictEqual([p.grupos.size, ids(p.copia), p.copiaVencido.length, p.nota], [0, ['ene4'], 9, '']); ok();
+    // Solo vencidos (nada a 2 hábiles): también sale, sin nota
+    const solo = R.planEnvio({ elegidos: elegir('2026-12-30', [req('d28', '2026-12-28')]), aDependencias: false, copiaCi: 'enlace.ci@cali.gov.co' });
+    assert.deepStrictEqual([solo.grupos.size, solo.copia.length, solo.copiaVencido.length, solo.nota], [0, 0, 1, '']); ok();
+    // Sin correo del enlace: nada de vencidos
+    assert.strictEqual(R.planEnvio({ elegidos: r, aDependencias: false, copiaCi: '' }).copiaVencido.length, 0); ok();
+
+    // El correo: por dependencia, «Vencen en 2 días hábiles» y «Vencidos sin respuesta», con los días de vencido
+    const entes = new Map([[1, 'Contraloría Inventada']]);
+    const deps = new Map([[10, { nombre: 'Secretaría Uno' }], [20, { nombre: 'Departamento Dos' }]]);
+    const c = R.armarCopiaCi({ requerimientos: [req('ene4', '2027-01-04')], vencidos: [req('d28', '2026-12-28'), req('d01', '2026-12-01'),
+      req('dos', '2026-12-22', { dependencia_id: 20 }), req('sinDep', '2026-12-15', { dependencia_id: null })], dependencias: deps, entes, sitio: '',
+      hoy: '2026-12-30', aDependencias: false });
+    assert.strictEqual(c.asunto, 'Copia: requerimientos por vencer y vencidos'); ok();
+    assert.ok(/^[\x20-\x7e]+$/.test(c.asunto) && c.asunto.length < 75); ok(); // sin tildes y corto (denomailer)
+    assert.strictEqual(c.n, 5); ok();
+    assert.ok(c.texto.includes('Secretaría Uno · Vencen en 2 días hábiles (1)') && c.texto.includes('Secretaría Uno · Vencidos sin respuesta (2)')); ok();
+    assert.ok(c.texto.includes('Departamento Dos · Vencidos sin respuesta (1)') && c.texto.includes('Sin dependencia asignada · Vencidos sin respuesta (1)')); ok();
+    assert.ok(!c.texto.includes('Departamento Dos · Vencen')); ok(); // sin la parte vacía
+    assert.ok(c.texto.includes('fecha límite 1 dic 2026; vencido hace 19 días hábiles (29 días calendario)')); ok();
+    assert.ok(c.texto.includes('fecha límite 28 dic 2026; vencido hace 2 días hábiles (2 días calendario)')); ok();
+    assert.ok(c.texto.indexOf('1 dic 2026; vencido') < c.texto.indexOf('28 dic 2026; vencido')); ok(); // del más antiguo al más reciente
+    assert.ok(c.texto.indexOf('Departamento Dos') < c.texto.indexOf('Secretaría Uno') && c.texto.indexOf('Secretaría Uno') < c.texto.indexOf('Sin dependencia')); ok();
+    assert.ok(c.texto.includes('solo a usted') && !c.texto.includes('A cada dependencia se le envió')); ok(); // dependencias apagadas
+    assert.ok(c.texto.includes('Cada vencido se le informa una sola vez')); ok();
+    assert.ok(c.html.includes('Vencidos sin respuesta') && c.html.includes('vencido hace 19 días hábiles')); ok();
+    // Solo vencidos: otro asunto, también corto y sin tildes
+    const sv = R.armarCopiaCi({ requerimientos: [], vencidos: [req('d28', '2026-12-28')], dependencias: deps, entes, sitio: '', hoy: '2026-12-30', aDependencias: false });
+    assert.ok(sv.asunto === 'Copia: requerimientos vencidos sin respuesta' && /^[\x20-\x7e]+$/.test(sv.asunto)); ok();
+    assert.ok(!sv.texto.includes('· Vencen en')); ok();
+    // Solo vencidos: la introducción no dice «vencen dentro de 2 días hábiles (0)» (validación del PR #282)
+    assert.ok(sv.texto.includes('le enviamos por dependencia los requerimientos de entes de control que ya se vencieron sin respuesta registrada (1), con los días') && !sv.texto.includes('(0)') && !sv.texto.includes('vencen dentro de')); ok();
+    // Con las dos partes, la introducción cuenta las dos
+    assert.ok(c.texto.includes('que vencen dentro de 2 días hábiles (1) y los que ya se vencieron sin respuesta registrada (4)')); ok();
+    // Sin vencidos: el correo de antes del 69, sin cambios
+    const sin = R.armarCopiaCi({ requerimientos: [req('ene4', '2027-01-04')], dependencias: deps, entes, sitio: '', hoy: '2026-12-30', aDependencias: false });
+    assert.ok(sin.asunto === 'Copia: requerimientos que vencen en 2 dias habiles' && sin.texto.includes('Secretaría Uno (1)') && !/vencid/i.test(sin.texto)); ok();
+
+    // El error de la restricción (69 sin ejecutar) se reconoce; otro error no
+    assert.ok(R.faltaRestriccion69({ code: '23514', message: 'new row for relation "req_avisos" violates check constraint "req_avisos_tipo_check"' })); ok();
+    assert.ok(!R.faltaRestriccion69(null) && !R.faltaRestriccion69({ code: '42501', message: 'permission denied' })); ok();
+
+    // La función: lee desde desdeLectura, reserva los vencidos con su tipo y no los envía sin reservarlos
+    const f = leer('supabase/functions/avisos-requerimientos/index.ts');
+    assert.ok((f.match(/gte\('fecha_limite', desdeLectura\(hoy\)\)/g) || []).length === 2 && !/desdeFecha\(hoy\)/.test(f)); ok();
+    assert.ok(f.includes("filasDe(plan.copiaVencido, 'copia_ci_vencido')") && f.includes('faltaRestriccion69(eRes)') && f.includes('restriccion_69: restriccion69')); ok();
+
+    // La tarea del 67 a las 8:00 a. m. de Colombia (13:00 UTC), de lunes a viernes, siempre creada apagada
+    const codigo67 = leer('supabase/67_programar_avisos_requerimientos.sql').replace(/--.*$/gm, '');
+    assert.ok((codigo67.match(/'0 13 \* \* 1-5'/g) || []).length === 2 && !/'5 12 \* \* 1-5'/.test(codigo67)); ok();
+
+    // El script 69
+    const s69 = leer('supabase/69_copia_ci_vencidos.sql');
+    const codigo69 = s69.replace(/--.*$/gm, '');
+    assert.ok(/check \(tipo in \('previo', 'vencido', 'copia_ci', 'copia_ci_vencido'\)\)/.test(codigo69)); ok();
+    assert.ok(/^begin;$/m.test(s69) && /^commit;$/m.test(s69) && (s69.match(/^begin;$/gm) || []).length === 1); ok();
+    assert.ok(!/\btruncate\b/i.test(s69) && !/hervin|@cali\.gov\.co/i.test(codigo69) && !/avisos_req_a_dependencias\s*=\s*true/.test(codigo69)); ok();
+    const { EXCLUIDOS } = await import(pathToFileURL(path.join(RAIZ, 'scripts', 'generar-instalador.mjs')).href);
+    assert.ok(!('69' in EXCLUIDOS) && leer('supabase/00_instalar_todo.sql').includes('69_copia_ci_vencidos.sql')); ok(); // va en el instalador
   }
 
   console.log(`OK: ${n} verificaciones del aviso de vencimiento de requerimientos`);

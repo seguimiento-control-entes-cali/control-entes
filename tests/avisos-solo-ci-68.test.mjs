@@ -62,7 +62,7 @@ async function comoUsuario(d, quien, sql) {
   const { generar } = await import(new URL('../scripts/generar-instalador.mjs', import.meta.url).href);
   const d = await abrirPglite('script 68 como producción');
   await d.exec(DEFECTO_SUPABASE);
-  const sql = generar({ comoProduccion: true, tambienSin: ['68'] });
+  const sql = generar({ comoProduccion: true, tambienSin: ['68', '69'] });
   ok(/>{20} 66_[^ ]+\.sql <{20}/.test(sql) && !/>{20} 68_/.test(sql), 'como producción: trae el 66, sin el 68');
   await d.exec(sql);
   const [dep] = (await d.query('select id from public.dependencias order by id limit 1')).rows.map(x => x.id);
@@ -125,7 +125,7 @@ async function comoUsuario(d, quien, sql) {
 if (!ANTES) {
   const d = await abrirPglite('script 68 sin el 66');
   await d.exec(DEFECTO_SUPABASE);
-  await d.exec(instaladorSin(['66', '68']));
+  await d.exec(instaladorSin(['66', '68', '69']));
   let error = '';
   try {
     await d.exec(TEXTO_68);
@@ -145,7 +145,7 @@ if (!ANTES) {
   for (const otra of ['text', 'boolean default true', 'boolean']) {
     const d = await abrirPglite('script 68 con otra columna');
     await d.exec(DEFECTO_SUPABASE);
-    await d.exec(instaladorSin(['68']));
+    await d.exec(instaladorSin(['68', '69']));
     await d.exec(`alter table public.config add column avisos_req_a_dependencias ${otra}`);
     let error = '';
     try {
@@ -166,7 +166,7 @@ if (!ANTES) {
   {
     const d = await abrirPglite('script 68 con la columna sin comentario');
     await d.exec(DEFECTO_SUPABASE);
-    await d.exec(instaladorSin(['68']));
+    await d.exec(instaladorSin(['68', '69']));
     await d.exec('alter table public.config add column avisos_req_a_dependencias boolean not null default false');
     eq((await d.query(LECTURA)).rows[0].estado, 'A MEDIAS', 'columna sin comentario: la lectura dice A MEDIAS');
     const v = (await d.query(VERIFICACION_68)).rows[0];

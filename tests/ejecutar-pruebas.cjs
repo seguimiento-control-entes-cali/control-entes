@@ -41,6 +41,7 @@ PRUEBAS.push('avisos-requerimientos.test.cjs'); // aviso diario de vencimiento d
 PRUEBAS.push('avisos-requerimientos-funcion.test.mjs'); // validación del PR #275: la función avisos-requerimientos EJECUTADA con Supabase, correo y hora simulados (apagada, no hábil, copia al admin, copia aparte a CI, sin repetir, liberar si falla)
 PRUEBAS.push('avisos-requerimientos-66.test.mjs'); // script 66: configuración apagada, req_avisos sin duplicados, solo lectura para la app y en la auditoría (PGlite)
 PRUEBAS.push('avisos-solo-ci-68.test.mjs'); // script 68: el aviso de requerimientos va por ahora SOLO al enlace de Control Interno (columna en false), solo el Super administrador la cambia, sin cambiar datos (PGlite)
+PRUEBAS.push('copia-ci-vencidos-69.test.mjs'); // script 69: req_avisos acepta 'copia_ci_vencido' (la copia a Control Interno trae los vencidos una sola vez), sin cambiar datos ni encender las dependencias (PGlite)
 PRUEBAS.push('gestion-cuentas.test.mjs'); // función gestion-cuentas: cuentas que no nacieron por invitación se aseguran al activarlas (L-53)
 PRUEBAS.push('trasladar-cuentas.test.mjs'); // traslado de cuentas a otro servidor conservando uuid, contraseñas y segundo factor (§5.2 de INSTALACION_Y_MIGRACION, PGlite)
 PRUEBAS.push('revisar-vulnerabilidades.test.mjs'); // política de vulnerabilidades del flujo vulnerabilidades.yml (AD-9): bloquea altas/críticas corregibles

@@ -17,6 +17,11 @@
 //   * "vencido": desde el primer día hábil después de la fecha límite, solo si venció en los últimos 7 días (igual que
 //     el atraso de avisos-planes); los más antiguos siguen en el resumen semanal de los lunes.
 //   * "copia_ci": la copia al enlace de Control Interno, SOLO el día en que faltan EXACTAMENTE 2 días hábiles.
+//   * "copia_ci_vencido" (decisión de Erika del 29-dic-2026, script 69): en la misma copia al enlace de Control Interno van
+//     también los requerimientos VENCIDOS sin respuesta (fecha límite anterior a hoy), con su dependencia y cuántos días
+//     lleva vencido cada uno (hábiles y calendario). Entran los vencidos desde el MENOR entre el primer día del mes de hoy y
+//     hoy menos 7 días (así el 30-dic trae todo diciembre y no los de meses anteriores, y a inicios de enero no se pierden
+//     los de finales de diciembre). A Control Interno le llega cada vencido UNA sola vez por fecha límite.
 //   * Nunca dos veces el mismo requerimiento con el mismo tipo y la misma fecha límite. Si la fecha límite cambia
 //     (corrección del Super administrador, script 62), se avisa de nuevo con la fecha nueva.
 // El calendario (festivos de Colombia, incluida la Ley 2578 de 2026) es COPIA del de avisos-planes/reglas.js: la
@@ -92,6 +97,26 @@ export const hoyColombia = (ahora = new Date()) => new Date(ahora.getTime() - 5 
 export const debeCorrer = hoy => esHabil(hoy);
 /* Desde qué fecha límite hay que leer requerimientos: los vencidos de los últimos 7 días */
 export const desdeFecha = hoy => masDias(hoy, -VENTANA_VENCIDO_DIAS);
+/* Desde qué fecha límite entran los vencidos en la copia a Control Interno (script 69): el MENOR entre el primer día del
+   mes de hoy y hoy menos 7 días. El 30-dic-2026 = 1-dic-2026; el 4-ene-2027 = 28-dic-2026. */
+export const desdeVencidosCi = hoy => {
+  const mes = String(hoy).slice(0, 8) + '01', semana = desdeFecha(hoy);
+  return mes < semana ? mes : semana;
+};
+/* Desde qué fecha límite lee la función (requerimientos y req_avisos): alcanza a las dos ventanas (siempre <= desdeFecha) */
+export const desdeLectura = hoy => {
+  const a = desdeFecha(hoy), b = desdeVencidosCi(hoy);
+  return a < b ? a : b;
+};
+/* Cuánto lleva vencido un requerimiento: días hábiles DESPUÉS de la fecha límite y hasta hoy (incluido hoy, con el mismo
+   calendario de festivos) y días calendario (hoy menos la fecha límite). 0 y 0 si no ha vencido. */
+export function diasVencido(fin, hoy) {
+  const f = String(fin).slice(0, 10), h = String(hoy).slice(0, 10);
+  if (!(f < h)) return { habiles: 0, calendario: 0 };
+  let habiles = 0;
+  for (let x = masDias(f, 1); x <= h; x = masDias(x, 1)) if (esHabil(x)) habiles++;
+  return { habiles, calendario: Math.round((fechaUTC(h) - fechaUTC(f)) / 86400000) };
+}
 /* Hasta qué fecha límite: 2 días hábiles caben siempre en 15 días corridos (fin de año con festivos incluido) */
 export const hastaFecha = hoy => masDias(hoy, 15);
 
@@ -103,11 +128,12 @@ const sinDep = r => r.dependencia_id === null || r.dependencia_id === undefined;
  * @param {{hoy: string, requerimientos: object[], enviados: Set<string>}} p
  *   requerimientos: filas de public.requerimientos (id, radicado, asunto, fecha_limite, ente_id, dependencia_id, estado);
  *   enviados: claves claveAviso() de los avisos ya registrados en public.req_avisos.
- * @returns {{previo: object[], vencido: object[], copiaCi: object[], sinDependencia: object[]}}
+ * @returns {{previo: object[], vencido: object[], copiaCi: object[], copiaCiVencido: object[], sinDependencia: object[]}}
+ *   copiaCiVencido (script 69): los vencidos que van en la copia a Control Interno, del más antiguo al más reciente.
  */
 export function elegirAvisos({ hoy, requerimientos, enviados }) {
-  const out = { previo: [], vencido: [], copiaCi: [], sinDependencia: [] };
-  const desde = desdeFecha(hoy);
+  const out = { previo: [], vencido: [], copiaCi: [], copiaCiVencido: [], sinDependencia: [] };
+  const desde = desdeFecha(hoy), desdeCi = desdeVencidosCi(hoy);
   for (const r of requerimientos) {
     const fin = r.fecha_limite ? String(r.fecha_limite).slice(0, 10) : '';
     if (!fin || r.estado !== 'abierto') continue;
@@ -119,10 +145,13 @@ export function elegirAvisos({ hoy, requerimientos, enviados }) {
     } else if (siguienteHabil(fin) <= hoy && fin >= desde) tipo = 'vencido';
     // La copia a Control Interno no depende de la dependencia: Control Interno sigue el caso aunque falte el dato
     if (copia && !enviados.has(claveAviso(r.id, 'copia_ci', fin))) out.copiaCi.push(r);
+    // Script 69: los vencidos también van en la copia a Control Interno (una vez por fecha límite), con o sin dependencia
+    if (fin < hoy && fin >= desdeCi && !enviados.has(claveAviso(r.id, 'copia_ci_vencido', fin))) out.copiaCiVencido.push(r);
     if (!tipo || enviados.has(claveAviso(r.id, tipo, fin))) continue;
     if (sinDep(r)) out.sinDependencia.push({ ...r, tipo });
     else out[tipo].push(r);
   }
+  out.copiaCiVencido.sort((a, b) => String(a.fecha_limite).slice(0, 10).localeCompare(String(b.fecha_limite).slice(0, 10)) || String(a.radicado || '').localeCompare(String(b.radicado || '')));
   return out;
 }
 
@@ -146,20 +175,27 @@ export const enviarADependencias = cfg => !!cfg && cfg.avisos_req_a_dependencias
 export const faltaColumna68 = error =>
   !!error && /avisos_req_a_dependencias/.test(`${error.message || ''} ${error.details || ''} ${error.hint || ''}`);
 
+/* Script 69: ¿el error de PostgREST al reservar es porque la restricción de req_avisos aún no acepta 'copia_ci_vencido'
+   (69 sin ejecutar)? Lo dice el código 23514 (check_violation) o el nombre de la restricción en el mensaje. */
+export const faltaRestriccion69 = error =>
+  !!error && (error.code === '23514' || /req_avisos_tipo_check/.test(`${error.message || ''} ${error.details || ''}`));
+
 /**
- * Qué se envía hoy: los grupos por dependencia (vacío si el aviso va solo a Control Interno) y la lista de la copia a CI
- * (vacía si no hay correo del enlace). `nota` explica por qué no sale nada, si es el caso.
- * @param {{elegidos: {previo: object[], vencido: object[], copiaCi: object[]}, aDependencias: boolean, copiaCi: string}} p
+ * Qué se envía hoy: los grupos por dependencia (vacío si el aviso va solo a Control Interno) y las listas de la copia a CI
+ * (vacías si no hay correo del enlace): `copia` = vencen en exactamente 2 días hábiles; `copiaVencido` = vencidos sin
+ * respuesta (script 69). `nota` explica por qué no sale nada, si es el caso.
+ * @param {{elegidos: {previo: object[], vencido: object[], copiaCi: object[], copiaCiVencido?: object[]}, aDependencias: boolean, copiaCi: string}} p
  */
 export function planEnvio({ elegidos, aDependencias, copiaCi }) {
   const grupos = aDependencias ? porDependencia(elegidos) : new Map();
   const copia = copiaCi ? elegidos.copiaCi : [];
+  const copiaVencido = copiaCi ? elegidos.copiaCiVencido || [] : [];
   let nota = '';
   if (!aDependencias && !copiaCi)
     nota = 'El aviso va solo al enlace de Control Interno y no hay correo del enlace en Configuración: no se envía nada.';
-  else if (!aDependencias && !copia.length)
-    nota = 'El aviso va solo al enlace de Control Interno y hoy no hay requerimientos que venzan en exactamente 2 días hábiles: no se envía nada.';
-  return { grupos, copia, nota };
+  else if (!aDependencias && !copia.length && !copiaVencido.length)
+    nota = 'El aviso va solo al enlace de Control Interno y hoy no hay requerimientos que venzan en exactamente 2 días hábiles ni vencidos nuevos: no se envía nada.';
+  return { grupos, copia, copiaVencido, nota };
 }
 
 /* El titular de la dependencia en el directorio, solo con correo @cali.gov.co (igual que avisos-planes) */
@@ -234,22 +270,52 @@ export function armarCorreo({ dependencia, titular, sinTitular, previo, vencido,
   return { asunto: 'Aviso de vencimiento de requerimientos', texto: texto(parrafos, bloques, cierre), html: html(parrafos, bloques, cierre), n: previo.length + vencido.length };
 }
 
+const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
+/* «vencido hace N días hábiles (M días calendario)», con diasVencido() */
+export const textoVencido = (fin, hoy) => {
+  const d = diasVencido(fin, hoy);
+  return `vencido hace ${plural(d.habiles, 'día hábil', 'días hábiles')} (${plural(d.calendario, 'día calendario', 'días calendario')})`;
+};
+const lineaVencido = (entes, hoy) => r =>
+  `${entes.get(r.ente_id) || 'Ente de control'}, radicado ${corto(r.radicado, 60)}: ${corto(r.asunto, 110)} (fecha límite ${fechaLarga(r.fecha_limite)}; ${textoVencido(r.fecha_limite, hoy)})`;
+
 /**
- * Copia al enlace de Control Interno: SOLO los requerimientos que vencen en exactamente 2 días hábiles, agrupados por
- * dependencia. Un solo correo al día.
- * @param {{requerimientos: object[], dependencias: Map, entes: Map, sitio: string, hoy: string}} p
+ * Copia al enlace de Control Interno, agrupada por dependencia (las que no tienen van en «Sin dependencia asignada»). Por
+ * dependencia, dos partes: «Vencen en 2 días hábiles» (los que vencen en exactamente 2 días hábiles) y «Vencidos sin
+ * respuesta» (script 69; del más antiguo al más reciente, con los días que lleva vencido cada uno). Un solo correo al día.
+ * Sin vencidos, el correo es el mismo de antes del 69.
+ * @param {{requerimientos: object[], vencidos?: object[], dependencias: Map, entes: Map, sitio: string, hoy: string, aDependencias?: boolean}} p
  */
-export function armarCopiaCi({ requerimientos, dependencias, entes, sitio, hoy, aDependencias = true }) {
+export function armarCopiaCi({ requerimientos, vencidos = [], dependencias, entes, sitio, hoy, aDependencias = true }) {
+  const nombreDe = r => (dependencias.get(r.dependencia_id) || {}).nombre || 'Sin dependencia asignada';
   const grupos = new Map();
-  for (const r of requerimientos) {
-    const nombre = (dependencias.get(r.dependencia_id) || {}).nombre || 'Sin dependencia asignada';
-    if (!grupos.has(nombre)) grupos.set(nombre, []);
-    grupos.get(nombre).push(r);
+  const de = nombre => (grupos.has(nombre) ? grupos.get(nombre) : grupos.set(nombre, { previo: [], vencido: [] }).get(nombre));
+  for (const r of requerimientos) de(nombreDe(r)).previo.push(r);
+  const ordenados = [...vencidos].sort((a, b) => String(a.fecha_limite).slice(0, 10).localeCompare(String(b.fecha_limite).slice(0, 10)));
+  for (const r of ordenados) de(nombreDe(r)).vencido.push(r);
+  const conVencidos = vencidos.length > 0;
+  const bloques = [];
+  for (const [nombre, g] of [...grupos].sort((a, b) => a[0].localeCompare(b[0], 'es'))) {
+    if (!conVencidos) {
+      bloques.push({ titulo: `${nombre} (${g.previo.length})`, filas: g.previo.map(linea(entes)) });
+      continue;
+    }
+    if (g.previo.length) bloques.push({ titulo: `${nombre} · Vencen en ${HABILES_ANTES} días hábiles (${g.previo.length})`, filas: g.previo.map(linea(entes)) });
+    if (g.vencido.length) bloques.push({ titulo: `${nombre} · Vencidos sin respuesta (${g.vencido.length})`, filas: g.vencido.map(lineaVencido(entes, hoy)) });
   }
-  const bloques = [...grupos].sort((a, b) => a[0].localeCompare(b[0], 'es')).map(([nombre, l]) => ({ titulo: `${nombre} (${l.length})`, filas: l.map(linea(entes)) }));
-  const parrafos = ['Respetado(a) enlace de Control Interno:',
-    `Para su seguimiento, estos requerimientos de entes de control vencen dentro de ${HABILES_ANTES} días hábiles, con corte al ${fechaLarga(hoy)}. ` +
-      (aDependencias ? 'A cada dependencia se le envió el aviso.' : 'Por ahora este aviso se envía solo a usted: las dependencias no lo reciben.')];
+  const destino = aDependencias ? 'A cada dependencia se le envió el aviso.' : 'Por ahora este aviso se envía solo a usted: las dependencias no lo reciben.';
+  /* Solo vencidos: sin la parte «vencen dentro de 2 días hábiles (0)» (validación del PR #282) */
+  const partes = requerimientos.length
+    ? `los requerimientos de entes de control que vencen dentro de ${HABILES_ANTES} días hábiles (${requerimientos.length}) y los que ya se vencieron sin respuesta registrada (${vencidos.length})`
+    : `los requerimientos de entes de control que ya se vencieron sin respuesta registrada (${vencidos.length})`;
+  const intro = conVencidos
+    ? `Para su seguimiento, con corte al ${fechaLarga(hoy)}, le enviamos por dependencia ${partes}, con los días que lleva vencido cada uno. Cada vencido se le informa una sola vez. ` + destino
+    : `Para su seguimiento, estos requerimientos de entes de control vencen dentro de ${HABILES_ANTES} días hábiles, con corte al ${fechaLarga(hoy)}. ` + destino;
+  const parrafos = ['Respetado(a) enlace de Control Interno:', intro];
   const cierre = `El estado de cada caso se puede consultar en la aplicación Control de Entes${sitio ? ' (' + sitio + ')' : ''}.`;
-  return { asunto: 'Copia: requerimientos que vencen en 2 dias habiles', texto: texto(parrafos, bloques, cierre), html: html(parrafos, bloques, cierre), n: requerimientos.length };
+  /* Asunto corto y sin tildes (denomailer) */
+  const asunto = !conVencidos
+    ? 'Copia: requerimientos que vencen en 2 dias habiles'
+    : requerimientos.length ? 'Copia: requerimientos por vencer y vencidos' : 'Copia: requerimientos vencidos sin respuesta';
+  return { asunto, texto: texto(parrafos, bloques, cierre), html: html(parrafos, bloques, cierre), n: requerimientos.length + vencidos.length };
 }

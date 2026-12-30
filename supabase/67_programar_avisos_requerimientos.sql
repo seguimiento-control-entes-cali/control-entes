@@ -1,6 +1,10 @@
 -- =====================================================================
--- 67 · Programar el aviso diario de vencimiento de requerimientos (lunes a viernes, 7:05 a. m. hora de Colombia =
--- 12:05 UTC; cinco minutos después del aviso de planes del 25, para no abrir dos conexiones de correo a la vez)
+-- 67 · Programar el aviso diario de vencimiento de requerimientos (lunes a viernes, 8:00 a. m. hora de Colombia =
+-- 13:00 UTC; decisión de Erika del 29-dic-2026, antes 7:05 a. m.; una hora después del aviso de planes del 25, así no se
+-- abren dos conexiones de correo a la vez)
+-- Donde la tarea ya existe, volver a ejecutar este script la deja a las 8:00 (conserva su jobid) pero APAGADA: si estaba
+-- encendida, basta cambiar la hora con  select cron.alter_job(jobid, schedule := '0 13 * * 1-5') from cron.job
+-- where jobname = 'avisos-requerimientos';  (no cambia si está activa).
 -- La tarea queda SIEMPRE DESACTIVADA: se activa aparte, cuando estén los secretos SMTP (SMTP_USER y SMTP_PASS):
 --   select cron.alter_job(jobid, active := true) from cron.job where jobname = 'avisos-requerimientos';
 -- Además la función solo envía si la casilla «Aviso de vencimiento de requerimientos» está activa en Configuración
@@ -40,10 +44,10 @@ begin
 
   select jobid into v_id from cron.job where jobname = 'avisos-requerimientos';
   if v_id is null then
-    v_id := cron.schedule('avisos-requerimientos', '5 12 * * 1-5', v_cmd);
+    v_id := cron.schedule('avisos-requerimientos', '0 13 * * 1-5', v_cmd);
   end if;
   -- Se crea y se desactiva en el mismo bloque: en ningún momento queda activa
-  perform cron.alter_job(v_id, schedule := '5 12 * * 1-5', command := v_cmd, active := false);
+  perform cron.alter_job(v_id, schedule := '0 13 * * 1-5', command := v_cmd, active := false);
 end $$;
 
 -- Verificación: una fila, active = false, lee de la bóveda y sin dirección escrita.
