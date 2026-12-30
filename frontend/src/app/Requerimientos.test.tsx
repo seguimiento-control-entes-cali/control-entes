@@ -253,8 +253,25 @@ describe('3.0 · Tablero y Requerimientos (demo)', () => {
     const det = await screen.findByRole('dialog');
     expect(within(det).getByText('Cerrado')).toBeTruthy();
     expect(within(det).queryByRole('button', { name: /Reabrir/ })).toBeNull();
-    // «Cerrar con ORFEO» (script 70) también es solo del Super administrador
-    expect(screen.queryByRole('button', { name: /^Cerrar con ORFEO$/ })).toBeNull();
+    // «Cerrar con ORFEO» sí lo tiene Control Interno desde el script 71 (pedido de Erika del 30-dic-2026)
+    expect(screen.getByRole('button', { name: /^Cerrar con ORFEO$/ })).toBeTruthy();
+  });
+
+  it('Control Interno: «Cerrar con ORFEO» revisa y cierra con motivo, y el detalle lo ofrece (script 71)', async () => {
+    montar();
+    await entrar('control.interno.demo@cali.gov.co');
+    fireEvent.click(menu().getByRole('link', { name: 'Requerimientos' }));
+    const tabla = await screen.findByRole('table', { name: 'Requerimientos de la vigencia' });
+    const abierto = within(tabla)
+      .getAllByRole('row')
+      .slice(1)
+      .find(f => !/Cerrado/.test(f.textContent ?? ''));
+    expect(abierto).toBeTruthy();
+    fireEvent.click(abierto as HTMLElement);
+    const det = await screen.findByRole('dialog');
+    expect(within(det).getByRole('button', { name: /Cerrar con radicado ORFEO \(sin PDF\)/ })).toBeTruthy();
+    // Sigue sin «Corregir» ni «Reabrir»: esos son solo del Super administrador
+    expect(within(det).queryByRole('button', { name: /Corregir/ })).toBeNull();
   });
 
   it('Enlace: solo ve su dependencia y no puede registrar en otra', async () => {

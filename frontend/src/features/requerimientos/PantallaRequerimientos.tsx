@@ -32,6 +32,7 @@ import {
   PUEDE_REGISTRAR,
   useRequerimientosVivos
 } from './comun';
+import { PUEDEN_CONECTAR_ORFEO } from '../../dominio/solicitud-orfeo';
 
 const activos = <T extends { activo?: boolean }>(l: readonly T[]) => l.filter(x => x.activo !== false);
 
@@ -499,7 +500,7 @@ export function PantallaRequerimientos({ perfil, demo = false }: { perfil: Perfi
             </option>
           ))}
         </select>
-        {perfil.rol === 'admin' && (
+        {PUEDEN_CONECTAR_ORFEO.includes(perfil.rol) && (
           <button
             type="button"
             className="btn"
@@ -624,7 +625,7 @@ export function PantallaRequerimientos({ perfil, demo = false }: { perfil: Perfi
               : undefined
           }
           cerrarOrfeo={
-            perfil.rol === 'admin'
+            PUEDEN_CONECTAR_ORFEO.includes(perfil.rol)
               ? () => {
                   setCierreOrfeo(detalle);
                   setDetalle(null);
