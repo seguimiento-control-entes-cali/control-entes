@@ -11327,7 +11327,7 @@ select
 --         (hoy_colombia, 22) y SIN PDF (soporte_path y soporte_hash vacíos). Devuelve cuántos y cuáles cerró.
 --         Las dos: security definer, search_path vacío, grant execute a authenticated (regla del 55). Exigen Super
 --         administrador ACTIVO y con su código de verificación (current_rol() = 'admin', script 27). El motivo, de 10 a
---         1000 caracteres, se recorta quitando todo espacio en blanco de los lados (la misma lista del 65). Hasta 500
+--         1000 caracteres, se recorta quitando todo espacio en blanco de los lados (la misma lista del 65). Hasta 200
 --         líneas por llamada. TAMBIÉN se pueden ejecutar SIN usuario (SQL Editor o conector de Supabase, como postgres o
 --         service_role), igual que el 57: sin revisar el rol, pero con el mismo motivo obligatorio; la auditoría queda
 --         como «sistema», cierre_orfeo_por vacío, cierre_orfeo_por_email = 'sistema' y un evento 'script-70' en

@@ -108,8 +108,13 @@ cualquier cambio a esos requerimientos hasta que tengan nota.
 - **Backend.**
   - Rutas `POST /api/v1/requerimientos/cierre-orfeo/revision` (lectura) y `POST /api/v1/requerimientos/cierre-orfeo`
     (escritura), solo para admin.
-  - Con el grupo `requerimientos` en `solo_lectura`, cerrar va directo a Supabase. Si el backend falla, la 3.0 vuelve sola
-    a Supabase.
+  - Con el grupo `requerimientos` en `solo_lectura`, cerrar va directo a Supabase. Con `completo` (así está el servidor
+    real desde el 28-dic-2026) la revisión y el cierre pasan por el backend. Si el backend falla o todavía no tiene estas
+    rutas (404 de ruta inexistente), la 3.0 apaga el grupo en esa pestaña, avisa y vuelve sola a Supabase
+    (`frontend/src/datos/api/cliente.ts` `clasificar`, `combinar.ts`).
+  - Orden al instalar (validador del PR #288): 70 en prueba → 70 en producción → Manual Deploy de `control-entes-backend`
+    con este código → publicar la 3.0. Si la 3.0 sale antes que el backend, funciona, pero apaga el grupo
+    `requerimientos` en la pestaña de quien use «Cerrar con ORFEO».
 
 ## Por verificar
 
@@ -124,10 +129,11 @@ cualquier cambio a esos requerimientos hasta que tengan nota.
 
 ## Huellas y pruebas (implementador, 30-dic-2026)
 
-- md5 de los archivos tal como están en Git (saltos LF, sin BOM): `70_cerrar_con_radicado_orfeo.sql` 3b6e76ad4a90a353adf14baba7c36d90,
+- md5 de los archivos tal como están en Git (saltos LF, sin BOM): `70_cerrar_con_radicado_orfeo.sql` b85830c4a7336efe316c701ff6e208c1
+  (validador del PR #288: solo cambió el comentario «Hasta 500 líneas» → «Hasta 200», como hace el código; antes 3b6e76ad4a90a353adf14baba7c36d90),
   `consultas/lectura_previa_70.sql` aab0b347ef153083f9d75a35bfdf941d, `consultas/deshacer_70.sql` e171806b2984670e84cf18889a73cd91.
   Si un editor guarda el archivo con CRLF o BOM, la huella cambia: compárela sin ellos.
-- `tests/cerrar-con-orfeo-70.test.mjs`: 257 verificaciones en PGlite. Con `CE_PROBAR_COMO=antes` falla, como debe.
+- `tests/cerrar-con-orfeo-70.test.mjs`: 277 verificaciones en PGlite (257 del implementador + 20 del validador, VALIDACION_PR_288.md). Con `CE_PROBAR_COMO=antes` falla, como debe.
 - Mutaciones del script (programa del implementador, fuera del repositorio): 22 de 23 detectadas. La que no se detecta (no
   revisar «salida repetida» en las líneas SIN_RADICADO) es equivalente: esas líneas nunca entran en la lista de salidas.
 - Sin ejecutar en Supabase (ni prueba ni producción). Lo valida otro agente antes.

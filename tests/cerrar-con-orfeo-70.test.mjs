@@ -241,6 +241,48 @@ for (const completa of [false, true]) {
   eq(rev.lineas[14].id, RM, `${nombre}: el registrado en la app se encuentra por su radicado`);
   eq(res(r[1]), 'abierto|-|-|-|-', `${nombre}: revisar no cambia nada`);
 
+  // 3b. Bordes (validador del PR #288): la fecha del recibo sí vale, mañana no; el motivo de 9 no, el de 10 sí; un
+  // abierto y un CERRADO con el mismo ORFEO de entrada NO es ambiguo (se cierra el abierto); recibo futuro sin fecha.
+  {
+    const hoy = rev.hoy;
+    const manana = new Date(Date.parse(`${hoy}T00:00:00Z`) + 86400000).toISOString().slice(0, 10);
+    const [idA3, idB3] = (
+      await d.query(
+        `select id from public.requerimientos where split_part(hist_key, '|', 2) = $1
+          order by split_part(hist_key, '|', 4) = $2 desc`,
+        [ENT(3), d.ORG.A]
+      )
+    ).rows.map(x => x.id);
+    const RF = id(7002);
+    const bordes = await F([
+      REVISAR('admin', [
+        { entrada: ENT(6), salida: SAL(30), fecha: '2024-03-01' },
+        { entrada: ENT(1), salida: SAL(31), fecha: manana },
+        { entrada: ENT(2), salida: SAL(32), fecha: hoy }
+      ]),
+      CERRAR('admin', [{ entrada: ENT(6), salida: SAL(30) }], 'y'.repeat(9)),
+      CERRAR('admin', [{ entrada: ENT(6), salida: SAL(30) }], 'y'.repeat(10)),
+      CERRAR('sql', [{ id: idB3, salida: SAL(33) }]),
+      REVISAR('admin', [{ entrada: ENT(3), salida: SAL(34) }]),
+      ['sql', `insert into public.requerimientos (id, radicado, vigencia, ente_id, dependencia_id, asunto, fecha_radicacion,
+                 fecha_limite) values ('${RF}', '2026EE000772', 2026, ${d.ENTE}, ${d.DEP.A}, 'PRUEBA 70 recibo futuro',
+                 public.hoy_colombia() + 5, public.hoy_colombia() + 30) returning 1 as v`],
+      REVISAR('admin', [{ id: RF, salida: SAL(35) }])
+    ]);
+    eq(res(bordes[0])?.lineas?.map(l => l.estado), ['lista', 'fecha_invalida', 'lista'],
+      `${nombre}: fecha igual al recibo vale; mañana no; hoy sí`);
+    contiene(res(bordes[1]), 'mínimo 10 caracteres', `${nombre}: motivo de 9 caracteres no cierra`);
+    eq(res(bordes[2])?.cerrados, 1, `${nombre}: motivo de 10 caracteres sí cierra`);
+    eq(res(bordes[3])?.cerrados, 1, `${nombre}: se cierra uno de los dos con el mismo ORFEO de entrada (por id)`);
+    const unoCerrado = res(bordes[4])?.lineas?.[0];
+    eq([unoCerrado?.estado, unoCerrado?.id], ['lista', idA3],
+      `${nombre}: un abierto y un cerrado con el mismo ORFEO de entrada no es ambiguo: se cierra el abierto`);
+    eq(res(bordes[5]), 1, `${nombre}: requerimiento ficticio con recibo futuro`);
+    eq(res(bordes[6])?.lineas?.[0]?.estado, 'fecha_invalida',
+      `${nombre}: con recibo futuro y sin fecha de respuesta no se cierra con la fecha de hoy`);
+    contiene(res(bordes[6])?.lineas?.[0]?.detalle, 'posterior a hoy', `${nombre}: y dice por qué`);
+  }
+
   // 4. Motivo, lista y todo o nada
   const VALIDAS = [LISTA[0], LISTA[1], LISTA[3], LISTA[14]];
   r = await F([
@@ -363,15 +405,21 @@ for (const completa of [false, true]) {
     ['admin', `update public.requerimientos set cierre_orfeo_por_email = 'otro@ficticio.test' where id = '${RM}' returning 1`],
     ['admin', `update public.requerimientos set cierre_orfeo_at = now() where id = '${RM}' returning 1`],
     ['admin', `insert into public.requerimientos (radicado, vigencia, ente_id, dependencia_id, asunto, fecha_radicacion, fecha_limite,
-                 cierre_orfeo_motivo, cierre_orfeo_por, cierre_orfeo_at) values ('2026EE000771', 2026, ${d.ENTE},
-                 ${d.DEP.A}, 'PRUEBA 70 nuevo', '2026-11-02', '2026-11-20', 'Motivo inventado al crear', '${U.ci[0]}', now())
-               returning (cierre_orfeo_motivo is null and cierre_orfeo_por is null and cierre_orfeo_at is null) as v`],
+                 cierre_orfeo_motivo, cierre_orfeo_por, cierre_orfeo_at, cierre_orfeo_nota) values ('2026EE000771', 2026, ${d.ENTE},
+                 ${d.DEP.A}, 'PRUEBA 70 nuevo', '2026-11-02', '2026-11-20', 'Motivo inventado al crear', '${U.ci[0]}', now(),
+                 'Nota inventada al crear')
+               returning (cierre_orfeo_motivo is null and cierre_orfeo_por is null and cierre_orfeo_at is null
+                 and cierre_orfeo_nota is null) as v`],
     ['admin', `update public.requerimientos set escalado_at = now() where id = '${RM}' returning 1`],
     ['sql', `update public.requerimientos set cierre_orfeo_motivo = 'Desde el SQL Editor' where id = '${RM}' returning 1`],
     // cerrar con PDF (47) sigue igual
     ['enlA', `select (c.estado = 'cerrado') as v from public.cerrar_requerimiento($1, $2, $3, $4, $5) c`,
-      [RM, SAL(20), '2024-04-01', '2024/2024EE000070_1.pdf', 'b'.repeat(64)]]
+      [RM, SAL(20), '2024-04-01', '2024/2024EE000070_1.pdf', 'b'.repeat(64)]],
+    // Validador PR #288: el motivo y la nota tampoco se escriben a mano con usuario
+    ['admin', `update public.requerimientos set cierre_orfeo_motivo = 'Motivo escrito a mano' where id = '${RM}' returning 1`],
+    ['admin', `update public.requerimientos set cierre_orfeo_nota = 'Nota escrita a mano' where id = '${RM}' returning 1`]
   ]);
+  for (const i of [7, 8]) contiene(res(r[i]), '«Cerrar con ORFEO»', `${nombre}: motivo o nota del cierre con ORFEO a mano (${i})`);
   for (const i of [0, 1, 2]) contiene(res(r[i]), '«Cerrar con ORFEO»', `${nombre}: escribir a mano una columna del cierre con ORFEO (${i})`);
   eq(res(r[3]), true, `${nombre}: al registrar uno nuevo, las columnas del cierre con ORFEO quedan vacías`);
   eq(res(r[4]), 1, `${nombre}: el Super administrador sigue cambiando lo que no es del cierre (escalado), como antes`);
