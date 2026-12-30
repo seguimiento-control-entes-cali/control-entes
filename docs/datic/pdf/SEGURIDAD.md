@@ -148,7 +148,7 @@ entre al repositorio.
 
 `audit_log` guarda tabla, registro, acción, usuario (lo pone el servidor), hora, fila completa y cambios «de → a». Cada
 eslabón incluye la huella SHA-256 del anterior; un candado serializa las escrituras. Disparadores impiden `UPDATE`, `DELETE`
-y `TRUNCATE`; `verificar_cadena_auditoria()` recorre la cadena y señala el primer eslabón roto. En producción, al 29-dic-2026: 615 filas y 0
+y `TRUNCATE`; `verificar_cadena_auditoria()` recorre la cadena y señala el primer eslabón roto. En producción, al 29-dic-2026: más de 600 filas y 0
 eslabones rotos.
 
 ### 6.2 Qué se audita
