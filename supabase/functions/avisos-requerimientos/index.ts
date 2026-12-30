@@ -111,7 +111,7 @@ Deno.serve(async req => {
   const [deps, dir, reqs, entes, perfiles, envs] = await Promise.all([
     db.from('dependencias').select('id, nombre, activo'),
     db.from('directorio').select('organismo, cargo, nombre, correo'),
-    db.from('requerimientos').select('id, radicado, asunto, fecha_limite, ente_id, dependencia_id, estado')
+    db.from('requerimientos').select('id, radicado, hist_key, asunto, fecha_limite, ente_id, dependencia_id, estado')
       .eq('estado', 'abierto').gte('fecha_limite', desdeLectura(hoy)).lte('fecha_limite', hastaFecha(hoy)),
     db.from('entes').select('id, nombre'),
     db.from('profiles').select('email, rol, activo').eq('rol', 'admin').eq('activo', true),
@@ -122,7 +122,7 @@ Deno.serve(async req => {
   const enteN = new Map((entes.data ?? []).map(e => [e.id, e.nombre]));
   const admins = correosAdministradores(perfiles.data ?? []);
   const enviados = new Set((envs.data ?? []).map(e => claveAviso(e.requerimiento_id, e.tipo, e.fecha_limite)));
-  const elegidos = elegirAvisos({ hoy, requerimientos: reqs.data ?? [], enviados });
+  const elegidos = elegirAvisos({ hoy, requerimientos: reqs.data ?? [], enviados, dependencias: depN });
   // Solo Control Interno (68 en false o sin ejecutar): grupos vacío, así no se reserva ni envía nada a las dependencias
   const plan = planEnvio({ elegidos, aDependencias, copiaCi });
   const grupos = plan.grupos;

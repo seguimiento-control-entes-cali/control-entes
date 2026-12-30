@@ -87,7 +87,9 @@ function clienteFalso() {
       if (q.op === 'select') {
         const e = errorDeColumna();
         if (e) return { data: null, error: e };
-        return { data: filas().map(f => ({ ...f })), error: null };
+        // Como PostgREST: solo vuelven las columnas pedidas (así, si la función deja de pedir hist_key, el ORFEO no llega)
+        const cols = q.columnas && q.columnas.trim() !== '*' ? q.columnas.split(',').map(c => c.trim()).filter(Boolean) : null;
+        return { data: filas().map(f => (cols ? Object.fromEntries(cols.filter(c => c in f).map(c => [c, f[c]])) : { ...f })), error: null };
       }
       if (q.op === 'insert') {
         S.tablas[tabla].push({ ...q.payload });
@@ -226,10 +228,10 @@ function reiniciar({ activo = true, copiaCi = 'enlace.ci@cali.gov.co', env = SEC
         { organismo: 'Departamento Inventado', cargo: 'Director(a)', nombre: 'Persona Tres', correo: 'tres@cali.gov.co' }
       ],
       requerimientos: [
-        { id: R1, radicado: '2026EE000001', asunto: 'Asunto inventado uno', fecha_limite: '2026-11-06', ente_id: 1, dependencia_id: 10, estado: 'abierto' },
-        { id: R2, radicado: '2026EE000002', asunto: 'Asunto inventado dos', fecha_limite: '2026-11-03', ente_id: 1, dependencia_id: 10, estado: 'abierto' },
-        { id: R3, radicado: '2026EE000003', asunto: 'Asunto inventado tres', fecha_limite: '2026-11-05', ente_id: 1, dependencia_id: 20, estado: 'abierto' },
-        { id: 'cerrado', radicado: '2026EE000004', asunto: 'Cerrado', fecha_limite: '2026-11-06', ente_id: 1, dependencia_id: 10, estado: 'cerrado' }
+        { id: R1, radicado: '2026EE000001', hist_key: '2026|202699990000000001|1060.99.00.26.0001|Secretaría Inventada', asunto: 'Asunto inventado uno', fecha_limite: '2026-11-06', ente_id: 1, dependencia_id: 10, estado: 'abierto' },
+        { id: R2, radicado: '2026EE000002', hist_key: '2026|correo electronico|1060.99|Secretaría Inventada', asunto: 'Asunto inventado dos', fecha_limite: '2026-11-03', ente_id: 1, dependencia_id: 10, estado: 'abierto' },
+        { id: R3, radicado: '2026EE000003', hist_key: null, asunto: 'Asunto inventado tres', fecha_limite: '2026-11-05', ente_id: 1, dependencia_id: 20, estado: 'abierto' },
+        { id: 'cerrado', radicado: '2026EE000004', hist_key: null, asunto: 'Cerrado', fecha_limite: '2026-11-06', ente_id: 1, dependencia_id: 10, estado: 'cerrado' }
       ],
       entes: [{ id: 1, nombre: 'Contraloría Inventada' }],
       profiles: [
@@ -291,6 +293,10 @@ reiniciar();
     'la copia a CI trae lo que vence en exactamente 2 días hábiles y el vencido (script 69), no el de 1 hábil');
   eq(aCi[0].content.includes('vencido hace 1 día hábil (1 día calendario)'), true, 'el vencido del 3-nov lleva sus días de vencido el 4-nov');
   eq(aCi[0].subject, 'Copia: requerimientos por vencer y vencidos', 'asunto de la copia con vencidos');
+  eq([aCi[0].content.includes('radicado 2026EE000001, ORFEO 202699990000000001: Asunto inventado uno'),
+    aCi[0].content.includes('radicado 2026EE000002, ORFEO: sin número (correo electronico): Asunto inventado dos')], [true, true],
+    'la copia a CI trae el número de ORFEO (y «sin número» si es texto)');
+  eq(aDep2[0].content.includes('radicado 2026EE000003, ORFEO: sin registrar: Asunto inventado tres'), true, 'el correo de la dependencia también, «sin registrar» sin hist_key');
   eq(S.correos.some(m => [m.to, m.cc].flat().includes('enlace.ci@cali.gov.co') && m.to !== 'enlace.ci@cali.gov.co'), false, 'CI no va en copia de los correos de las dependencias');
   eq(S.correos.length, 3, 'tres correos en total');
   eq(avisos(), ['1|copia_ci', '1|previo', '2|copia_ci_vencido', '2|vencido', '3|previo'], 'cinco avisos reservados (el cerrado no)');
@@ -421,7 +427,7 @@ reiniciar({ aDependencias: false });
 AHORA = '2026-12-30T13:00:00Z';
 reiniciar({ aDependencias: false });
 const rq = (k, fecha, dep = 10) => ({ id: `00000000-0000-4000-8000-0000000012${k}`, radicado: `2026EE0012${k}`, asunto: 'Asunto inventado ' + k, fecha_limite: fecha,
-  ente_id: 1, dependencia_id: dep, estado: 'abierto' });
+  hist_key: `2026|2026999900000012${k}|1060.99|Secretaría Inventada`, ente_id: 1, dependencia_id: dep, estado: 'abierto' });
 S.tablas.requerimientos = [rq('01', '2026-12-01'), rq('28', '2026-12-28'), rq('23', '2026-12-23', 20), rq('15', '2026-12-15', null),
   rq('99', '2026-11-27'), rq('04', '2027-01-04')];
 {
@@ -433,6 +439,7 @@ S.tablas.requerimientos = [rq('01', '2026-12-01'), rq('28', '2026-12-28'), rq('2
     '30-dic: trae los vencidos de diciembre (con y sin dependencia) y el que vence en 2 hábiles');
   eq(c.content.includes('2026EE001299'), false, '30-dic: NO trae el vencido de noviembre');
   eq(c.content.includes('fecha límite 1 dic 2026; vencido hace 19 días hábiles (29 días calendario)'), true, '30-dic: días del vencido del 1-dic');
+  eq(c.content.includes('radicado 2026EE001201, ORFEO 202699990000001201: Asunto inventado 01'), true, '30-dic: el vencido lleva su ORFEO');
   eq(c.content.includes('Departamento Inventado · Vencidos sin respuesta (1)') && c.content.includes('Sin dependencia asignada · Vencidos sin respuesta (1)'), true,
     '30-dic: por dependencia, también «Sin dependencia asignada»');
   eq(c.content.indexOf('2026EE001201') < c.content.indexOf('2026EE001228'), true, '30-dic: del más antiguo al más reciente');
@@ -485,6 +492,24 @@ S.tablas.requerimientos = [rq('28', '2026-12-28'), rq('01', '2026-12-01'), rq('0
   const r = await llamar({ cron: false, token: jwt('aal2') });
   eq([r.estado, r.cuerpo.copia_ci_requerimientos, r.cuerpo.copia_ci_vencidos, S.correos.length, S.tablas.req_avisos.length], [200, 1, 2, 0, 0],
     'vista previa: muestra los vencidos de la copia sin enviar');
+}
+AHORA = '2026-11-04T12:05:00Z';
+
+// 21. La Secretaría Privada no va en la copia a Control Interno (decisión de Erika del 29-dic-2026 noche): ni en el correo
+//     ni en req_avisos; la vista previa tampoco la cuenta
+AHORA = '2026-12-30T13:00:00Z';
+reiniciar({ aDependencias: false });
+S.tablas.dependencias.push({ id: 30, nombre: 'Oficina de la Secretaría Privada y Despacho del Alcalde', activo: true });
+S.tablas.requerimientos = [rq('28', '2026-12-28'), rq('04', '2027-01-04'), rq('27', '2026-12-28', 30), rq('05', '2027-01-04', 30)];
+{
+  const p = await llamar({ cron: false, token: jwt('aal2') });
+  eq([p.cuerpo.copia_ci_requerimientos, p.cuerpo.copia_ci_vencidos], [1, 1], 'Privada: la vista previa no la cuenta');
+  const r = await llamar();
+  eq([r.estado, S.correos.length, r.cuerpo.copiaCi, r.cuerpo.copiaCiVencidos], [200, 1, 1, 1], 'Privada: un correo con lo de las demás');
+  eq([S.correos[0].content.includes('2026EE001228'), S.correos[0].content.includes('2026EE001204'),
+    S.correos[0].content.includes('2026EE001227'), S.correos[0].content.includes('2026EE001205'), /Privada/.test(S.correos[0].content)],
+    [true, true, false, false, false], 'Privada: sus requerimientos no salen en la copia');
+  eq(S.tablas.req_avisos.map(a => a.requerimiento_id).filter(id => id.endsWith('1227') || id.endsWith('1205')), [], 'Privada: no se reservan');
 }
 AHORA = '2026-11-04T12:05:00Z';
 
