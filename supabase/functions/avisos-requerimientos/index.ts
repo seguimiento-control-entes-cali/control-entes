@@ -13,9 +13,8 @@
 //     enlace de Control Interno: no se envía ni se reserva ningún aviso de dependencia. Sin correo del enlace, nada.
 //   * Script 69 (Erika, 29-dic-2026): la copia al enlace de Control Interno trae también los requerimientos VENCIDOS sin
 //     respuesta (desde el menor entre el primer día del mes y hace 7 días), con su dependencia y los días que lleva
-//     vencido cada uno; cada vencido se le informa una sola vez por fecha límite (tipo 'copia_ci_vencido' en req_avisos).
-//     Si el 69 no está (la restricción de req_avisos rechaza ese tipo), los vencidos NO se envían (no se pueden reservar y
-//     se repetirían cada día) y la respuesta lo dice en restriccion_69 = false.
+//     vencido cada uno. Hasta el 72 cada vencido se informaba una sola vez (tipo 'copia_ci_vencido' en req_avisos); desde el
+//     72 van en el resumen de cada 5 días mientras sigan sin respuesta y ya no se reservan (ver abajo).
 //   * «Ya respondidos» (Erika, 29-dic-2026 noche: «informa que estos ya tienen respuesta con su respectivo radicado de
 //     respuesta»): la copia trae también, por dependencia, los requerimientos de la ventana de vencidos que recibieron
 //     respuesta desde el último envío (config.avisos_req_ultimo), con su radicado de respuesta. El momento se lee de
@@ -23,6 +22,16 @@
 //     elegirRespondidos). Sin script SQL ni reservas: si el correo que los lleva falla o no se pudieron leer, NO se avanza
 //     avisos_req_ultimo, para que salgan al día siguiente. avisos_req_ultimo guarda hasta dónde se leyó (la hora de la
 //     ejecución menos 5 minutos; reglas.js, marcaLectura) y el histórico se lee por páginas de 1000.
+//   * Script 72 (Erika, 30-dic-2026: «un solo correo donde están los que no tienen respuesta y los que tienen respuesta…
+//     cada 5 días; solamente si se van a vencer dentro de 2 días es que se avisa»): los vencidos sin respuesta y los «Ya
+//     respondidos» van en UN resumen cada 5 días calendario desde el último resumen (config.avisos_req_ultimo_resumen); si
+//     ese día no es hábil, sale el siguiente día hábil; sin resumen anterior, el primero sale el primer día hábil en que
+//     corra. En cada resumen van TODOS los vencidos de la ventana que sigan abiertos (ya no se reserva 'copia_ci_vencido') y
+//     los respondidos desde el resumen anterior (avisos_req_ultimo solo avanza el día del resumen). Lo que vence en
+//     exactamente 2 días hábiles sigue saliendo el día que toca; si coincide con el resumen, todo va en el MISMO correo. El
+//     resumen solo cuenta como enviado si salió el correo con vencidos o respondidos; si no hubo nada que contar, se
+//     intenta el siguiente día hábil. Sin la columna del 72, solo sale lo de 2 días hábiles y la respuesta dice
+//     columna_72 = false. Asuntos solo ASCII (denomailer 1.6.0; incidente del 30-dic-2026).
 // Las reglas están en ./reglas.js (pruebas en tests/avisos-requerimientos.test.cjs).
 //
 // Quién la llama:
@@ -40,8 +49,9 @@ import { createClient } from 'jsr:@supabase/supabase-js@2.45.4';
 import { SMTPClient } from 'https://deno.land/x/denomailer@1.6.0/mod.ts';
 import {
   armarCopiaCi, armarCorreo, claveAviso, copiaValida, correosAdministradores, debeCorrer, destinatarios,
-  desdeLectura, desdeRespondidos, elegirAvisos, elegirRespondidos, enviarADependencias, faltaColumna68, faltaRestriccion69, hastaFecha, hoyColombia, marcaLectura,
-  msDe, planEnvio, porDependencia, RESPONDIDA_EXCEL, titularDe
+  desdeLectura, desdeRespondidos, elegirAvisos, elegirRespondidos, enviarADependencias, esDiaResumen, faltaColumna68, faltaColumna72,
+  fechaResumen, hastaFecha, hoyColombia, inicioRespondidos, marcaLectura, msDe, planEnvio, porDependencia, proximoResumen,
+  RESPONDIDA_EXCEL, titularDe
 } from './reglas.js';
 
 const CORS = {
@@ -98,15 +108,29 @@ Deno.serve(async req => {
   // 2. Activación y día hábil, ANTES de exigir los secretos del correo (apagado no responde error)
   // Script 68: avisos_req_a_dependencias. Si la columna aún no existe (68 sin ejecutar), se lee sin ella y el aviso va
   // SOLO a Control Interno (lo seguro y lo que Erika decidió el 29-dic-2026); la respuesta lo dice en columna_68.
-  let columna68 = true;
-  let { data: cfg, error: eCfg } = await db.from('config').select('avisos_req_activo, avisos_req_copia_ci, avisos_req_ultimo, avisos_req_a_dependencias').eq('id', 1).maybeSingle();
-  if (eCfg && faltaColumna68(eCfg)) {
-    columna68 = false;
-    ({ data: cfg, error: eCfg } = await db.from('config').select('avisos_req_activo, avisos_req_copia_ci, avisos_req_ultimo').eq('id', 1).maybeSingle());
+  // Script 72: avisos_req_ultimo_resumen. Si la columna aún no existe, se lee sin ella y NO hay resumen (solo lo de 2 días
+  // hábiles); la respuesta lo dice en columna_72.
+  let columna68 = true, columna72 = true;
+  const columnas = ['avisos_req_activo', 'avisos_req_copia_ci', 'avisos_req_ultimo', 'avisos_req_a_dependencias', 'avisos_req_ultimo_resumen'];
+  let cfg: Record<string, any> | null = null, eCfg: { message: string } | null = null;
+  for (let i = 0; i < 3; i++) {
+    ({ data: cfg, error: eCfg } = await db.from('config').select(columnas.join(', ')).eq('id', 1).maybeSingle());
+    if (eCfg && columna68 && faltaColumna68(eCfg)) {
+      columna68 = false;
+      columnas.splice(columnas.indexOf('avisos_req_a_dependencias'), 1);
+    } else if (eCfg && columna72 && faltaColumna72(eCfg)) {
+      columna72 = false;
+      columnas.splice(columnas.indexOf('avisos_req_ultimo_resumen'), 1);
+    } else break;
   }
   if (eCfg) return responder({ error: 'Falta ejecutar supabase/66_avisos_requerimientos.sql: ' + eCfg.message }, 500);
   const aDependencias = enviarADependencias(cfg);
   const hoy = hoyColombia();
+  // ¿Hoy toca el resumen de cada 5 días? (solo con la columna del 72); fecha del próximo, para la vista previa y el correo
+  const ultimoResumen = columna72 ? fechaResumen(cfg?.avisos_req_ultimo_resumen) : '';
+  const esResumen = columna72 && esDiaResumen(hoy, ultimoResumen);
+  const proximo = columna72 ? proximoResumen(hoy, ultimoResumen) : '';
+  const proximoTrasEnviar = proximoResumen(hoy, hoy);
   if (!vistaPrevia && !cfg?.avisos_req_activo)
     return responder({ ok: true, enviados: 0, nota: 'El aviso de vencimiento de requerimientos está desactivado en Configuración.' });
   if (!vistaPrevia && !debeCorrer(hoy)) return responder({ ok: true, enviados: 0, nota: `Hoy (${hoy}) no es día hábil: no se envían avisos.` });
@@ -135,12 +159,13 @@ Deno.serve(async req => {
   const enviados = new Set((envs.data ?? []).map(e => claveAviso(e.requerimiento_id, e.tipo, e.fecha_limite)));
   const elegidos = elegirAvisos({ hoy, requerimientos: reqs.data ?? [], enviados, dependencias: depN });
 
-  // 3b. «Ya respondidos» (29-dic-2026): respuestas registradas desde el último envío, leídas de la auditoría
+  // 3b. «Ya respondidos» (29-dic-2026): respuestas registradas desde el último resumen (script 72: avisos_req_ultimo solo
+  // avanza el día del resumen), leídas de la auditoría. Solo se leen el día del resumen (o en la vista previa).
   const desdeResp = desdeRespondidos(hoy, cfg?.avisos_req_ultimo ?? null);
   // Nunca hacia atrás (dos ejecuciones con menos de 5 minutos entre ellas no vuelven a informar lo ya informado)
   let respondidos: Record<string, unknown>[] = [], errorRespondidos = '', auditoriaTruncada = false,
     marcaUltimo = msDe(marca) > msDe(desdeResp) ? marca : desdeResp;
-  try {
+  if (esResumen || vistaPrevia) try {
     const aud = await db.from('audit_log').select('id, registro_id, accion, payload, cambios, created_at')
       .eq('tabla', 'requerimientos').in('accion', ['UPDATE', 'DELETE']).gt('created_at', desdeResp).lte('created_at', marca)
       .order('created_at', { ascending: true }).order('id', { ascending: true }).limit(1000);
@@ -174,12 +199,14 @@ Deno.serve(async req => {
         if ((h.data ?? []).length < 1000) break;
       }
     }
-    respondidos = elegirRespondidos({ hoy, desde: desdeResp, auditoria: filasAud, actuales, historico, dependencias: depN });
+    respondidos = elegirRespondidos({ hoy, desde: desdeResp, auditoria: filasAud, actuales, historico, dependencias: depN,
+      inicio: inicioRespondidos(hoy, ultimoResumen) });
   } catch (e) {
     errorRespondidos = (e as Error).message;
   }
-  // Solo Control Interno (68 en false o sin ejecutar): grupos vacío, así no se reserva ni envía nada a las dependencias
-  const plan = planEnvio({ elegidos, aDependencias, copiaCi, respondidos });
+  // Solo Control Interno (68 en false o sin ejecutar): grupos vacío, así no se reserva ni envía nada a las dependencias.
+  // Script 72: los vencidos y los respondidos solo van el día del resumen.
+  const plan = planEnvio({ elegidos, aDependencias, copiaCi, respondidos, resumen: esResumen });
   const grupos = plan.grupos;
 
   // Vista previa: lo que se enviaría hoy, sin enviar ni reservar nada. La lista de dependencias se muestra siempre
@@ -192,20 +219,22 @@ Deno.serve(async req => {
     });
     return responder({ ok: true, vista_previa: true, hoy, dia_habil: debeCorrer(hoy), activo: !!cfg?.avisos_req_activo,
       copia_ci: copiaCi, copia_ci_requerimientos: copiaCi ? elegidos.copiaCi.length : 0,
-      copia_ci_vencidos: copiaCi ? elegidos.copiaCiVencido.length : 0, copia_ci_respondidos: plan.copiaRespondidos.length,
+      // Script 72: vencidos y respondidos = lo que llevaría el resumen (sale hoy solo si dia_resumen)
+      copia_ci_vencidos: copiaCi ? elegidos.copiaCiVencido.length : 0, copia_ci_respondidos: copiaCi ? respondidos.length : 0,
       ...(errorRespondidos ? { error_respondidos: errorRespondidos } : {}), administradores: admins,
-      dependencias: lista, sin_dependencia: elegidos.sinDependencia.length, a_dependencias: aDependencias, columna_68: columna68 });
+      dependencias: lista, sin_dependencia: elegidos.sinDependencia.length, a_dependencias: aDependencias, columna_68: columna68,
+      dia_resumen: columna72 && esResumen && debeCorrer(hoy), proximo_resumen: proximo, ultimo_resumen: ultimoResumen, columna_72: columna72 });
   }
 
   const SMTP_USER = (Deno.env.get('SMTP_USER') ?? '').toLowerCase();
   const SMTP_PASS = Deno.env.get('SMTP_PASS') ?? '';
   const resultado = { enviados: 0, avisos: 0, copiaCi: 0, copiaCiVencidos: 0, copiaCiRespondidos: 0, sinCorreo: [] as string[], errores: [] as string[],
     sinDependencia: elegidos.sinDependencia.length };
-  // Script 69: si la restricción de req_avisos aún no acepta 'copia_ci_vencido', queda en false y los vencidos no salen
-  let restriccion69 = true;
-  // Si hay respondidos y el correo que los lleva no sale (o no se pudieron leer), no se avanza avisos_req_ultimo
-  let avanzarUltimo = !errorRespondidos;
+  // Script 72: avisos_req_ultimo (hasta dónde se leyeron las respuestas) solo avanza el día del resumen; si hay respondidos y
+  // el correo que los lleva no sale (o no se pudieron leer), tampoco. resumenEnviado: salió el resumen con contenido.
+  let avanzarUltimo = esResumen && !!copiaCi && !errorRespondidos, resumenEnviado = false;
   if (errorRespondidos) resultado.errores.push(`Copia a Control Interno (ya respondidos): ${errorRespondidos}`);
+  if (!columna72) resultado.errores.push('Copia a Control Interno: falta ejecutar supabase/72_avisos_resumen_cada_5_dias.sql; sin él no sale el resumen de cada 5 días (vencidos y ya respondidos), solo lo que vence en 2 días hábiles.');
   const hayCopia = plan.copia.length > 0 || plan.copiaVencido.length > 0 || plan.copiaRespondidos.length > 0;
   if ((grupos.size || hayCopia) && (!SMTP_USER || !SMTP_PASS)) return responder({ error: 'Faltan los secretos SMTP_USER y SMTP_PASS de la función.' }, 500);
 
@@ -258,15 +287,16 @@ Deno.serve(async req => {
         }
       }
 
-      // 5. La copia al enlace de Control Interno: un solo correo con lo que vence en exactamente 2 días hábiles y los
-      //    vencidos sin respuesta (script 69). Cada parte se reserva aparte: si la de vencidos falla, sale solo la otra.
+      // 5. La copia al enlace de Control Interno: un solo correo con lo que vence en exactamente 2 días hábiles (reservado
+      //    como 'copia_ci': nunca se repite) y, el día del resumen de cada 5 días (script 72), los vencidos sin respuesta
+      //    (todos los que sigan abiertos, sin reserva) y los ya respondidos desde el resumen anterior.
       if (hayCopia) {
         const filasDe = (lista: typeof plan.copia, tipo: string): Fila[] => lista.map(r => ({
           requerimiento_id: r.id, tipo, fecha_limite: String(r.fecha_limite).slice(0, 10),
           dependencia_id: r.dependencia_id ?? null, correo: copiaCi, copia: ''
         }));
         const ids: number[] = [];
-        let lista: typeof plan.copia = [], vencidos: typeof plan.copia = [];
+        let lista: typeof plan.copia = [];
         if (plan.copia.length) {
           const { data: reservadas, error: eRes } = await reservar(filasDe(plan.copia, 'copia_ci'));
           if (eRes) resultado.errores.push(`Copia a Control Interno: ${eRes.message}`);
@@ -276,33 +306,20 @@ Deno.serve(async req => {
             ids.push(...(reservadas ?? []).map(x => x.id));
           }
         }
-        if (plan.copiaVencido.length) {
-          const { data: reservadas, error: eRes } = await reservar(filasDe(plan.copiaVencido, 'copia_ci_vencido'));
-          if (eRes) {
-            // Sin reserva no se envían: se repetirían cada día
-            if (faltaRestriccion69(eRes)) {
-              restriccion69 = false;
-              resultado.errores.push('Copia a Control Interno: falta ejecutar supabase/69_copia_ci_vencidos.sql; los vencidos no se enviaron.');
-            } else resultado.errores.push(`Copia a Control Interno (vencidos): ${eRes.message}`);
-          } else {
-            const ok = new Set((reservadas ?? []).map(x => x.requerimiento_id));
-            vencidos = plan.copiaVencido.filter(r => ok.has(r.id));
-            ids.push(...(reservadas ?? []).map(x => x.id));
-          }
-        }
-        const respondidosCi = plan.copiaRespondidos;
+        const vencidos = plan.copiaVencido, respondidosCi = plan.copiaRespondidos;
         if (lista.length || vencidos.length || respondidosCi.length) {
-          const correo = armarCopiaCi({ requerimientos: lista, vencidos, respondidos: respondidosCi, dependencias: depN, entes: enteN, sitio: SITIO, hoy, aDependencias });
+          const correo = armarCopiaCi({ requerimientos: lista, vencidos, respondidos: respondidosCi, dependencias: depN, entes: enteN, sitio: SITIO, hoy, aDependencias,
+            resumen: esResumen, proximo: proximoTrasEnviar });
           try {
             await smtp.send({ from: `Despacho del Alcalde <${SMTP_USER}>`, to: copiaCi, subject: correo.asunto, content: correo.texto, html: correo.html });
             resultado.enviados++;
             resultado.copiaCi = lista.length;
             resultado.copiaCiVencidos = vencidos.length;
             resultado.copiaCiRespondidos = respondidosCi.length;
+            resumenEnviado = esResumen && (vencidos.length > 0 || respondidosCi.length > 0);
             await db.from('notificaciones').insert({
               organismo: 'Control Interno', destinatario: '', telefono: '', correo: copiaCi, canal: 'correo',
-              plantilla: respondidosCi.length ? 'Copia a Control Interno: por vencer, vencidos y respondidos'
-                : vencidos.length ? 'Copia a Control Interno: por vencer y vencidos' : 'Copia a Control Interno: vencen en 2 días hábiles',
+              plantilla: resumenEnviado ? 'Resumen cada 5 días a Control Interno: vencidos y ya respondidos' : 'Copia a Control Interno: vencen en 2 días hábiles',
               n_items: correo.n, mensaje: correo.texto, enviado_por: null
             });
           } catch (e) {
@@ -324,13 +341,17 @@ Deno.serve(async req => {
       ? `Aviso de requerimientos con ${resultado.errores.length} error(es)`
       : `Aviso de requerimientos: ${resultado.enviados} correo(s), ${resultado.avisos} aviso(s), ${resultado.copiaCi} por vencer, ${resultado.copiaCiVencidos} vencido(s) y ${resultado.copiaCiRespondidos} ya respondido(s) en la copia a Control Interno`,
     { errores: resultado.errores.slice(0, 10), error: resultado.errores[0] ?? null, sinCorreo: resultado.sinCorreo, sinDependencia: resultado.sinDependencia, hoy,
-      aDependencias, columna68, restriccion69, copiaCiRespondidos: resultado.copiaCiRespondidos, desdeRespondidos: desdeResp,
+      aDependencias, columna68, columna72, diaResumen: esResumen, resumenEnviado, copiaCiRespondidos: resultado.copiaCiRespondidos, desdeRespondidos: desdeResp,
       auditoriaTruncada, avanzarUltimo },
     usuario);
   await db.from('config').update({
     ...(avanzarUltimo ? { avisos_req_ultimo: marcaUltimo } : {}),
+    // Script 72: el resumen de cada 5 días cuenta desde hoy solo si salió con vencidos o respondidos
+    ...(resumenEnviado ? { avisos_req_ultimo_resumen: hoy } : {}),
     avisos_req_ultimo_detalle: (aDependencias ? '' : 'Solo al enlace de Control Interno: ') +
+      (resumenEnviado ? 'Resumen de cada 5 días enviado; ' : '') +
       `${resultado.enviados} correos, ${resultado.avisos} avisos, ${resultado.copiaCi} por vencer, ${resultado.copiaCiVencidos} vencidos y ${resultado.copiaCiRespondidos} ya respondidos en la copia a Control Interno; ${resultado.sinCorreo.length} dependencias sin titular con correo; ${resultado.errores.length} errores`
   }).eq('id', 1);
-  return responder({ ok: true, hoy, ...resultado, a_dependencias: aDependencias, columna_68: columna68, restriccion_69: restriccion69, ...(plan.nota ? { nota: plan.nota } : {}) });
+  return responder({ ok: true, hoy, ...resultado, a_dependencias: aDependencias, columna_68: columna68, columna_72: columna72,
+    dia_resumen: esResumen, resumen_enviado: resumenEnviado, proximo_resumen: resumenEnviado ? proximoTrasEnviar : proximo, ...(plan.nota ? { nota: plan.nota } : {}) });
 });
