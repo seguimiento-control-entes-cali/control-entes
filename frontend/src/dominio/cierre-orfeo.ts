@@ -42,8 +42,8 @@ export function validarNotaLineaOrfeo(nota: string): string | null {
   if (n.length > NOTA_LINEA_ORFEO.maximo) return 'La nota de la línea admite hasta 1000 caracteres.';
   return null;
 }
-/** Tope de líneas por llamado, el mismo de la base (500). */
-export const MAXIMO_LINEAS_ORFEO = 500;
+/** Tope de líneas por llamado, el mismo de la base (200). */
+export const MAXIMO_LINEAS_ORFEO = 200;
 
 const ISO = /^(\d{4})-(\d{2})-(\d{2})$/;
 const DMA = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/;

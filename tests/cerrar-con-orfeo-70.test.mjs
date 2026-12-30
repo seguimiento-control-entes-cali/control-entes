@@ -250,7 +250,7 @@ for (const completa of [false, true]) {
     CERRAR('admin', VALIDAS, 'x'.repeat(1001)),
     CERRAR('admin', VALIDAS, null),
     CERRAR('admin', []),
-    CERRAR('admin', Array.from({ length: 501 }, (_, i) => ({ entrada: ENT(1), salida: SAL(100 + i) }))),
+    CERRAR('admin', Array.from({ length: 201 }, (_, i) => ({ entrada: ENT(1), salida: SAL(100 + i) }))),
     CERRAR('admin', [...VALIDAS, LISTA[2]]),
     CERRAR('admin', [LISTA[4], ...VALIDAS]),
     LEER(`select count(*)::int as v from public.requerimientos where estado = 'cerrado'`)
@@ -261,7 +261,7 @@ for (const completa of [false, true]) {
   contiene(res(r[3]), 'hasta 1000 caracteres', `${nombre}: motivo demasiado largo`);
   contiene(res(r[4]), 'Escriba el motivo del cierre con ORFEO', `${nombre}: motivo nulo`);
   contiene(res(r[5]), 'Pegue al menos una línea', `${nombre}: lista vacía`);
-  contiene(res(r[6]), 'hasta 500', `${nombre}: más de 500 líneas`);
+  contiene(res(r[6]), 'hasta 200', `${nombre}: más de 200 líneas`);
   contiene(res(r[7]), `Línea 5 (${ENT(3)}): Hay 2 requerimientos abiertos`, `${nombre}: una línea mala detiene todo y dice cuál`);
   contiene(res(r[7]), 'No se cerró ninguno', `${nombre}: y avisa que no cerró ninguno`);
   contiene(res(r[8]), 'Línea 1', `${nombre}: aunque la mala sea la primera`);

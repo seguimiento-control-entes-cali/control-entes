@@ -160,12 +160,12 @@ class LineaCierreOrfeoEntrada(BaseModel):
 
 
 class RevisionCierreOrfeoEntrada(BaseModel):
-    """Cuerpo de ``revisarCierreOrfeo`` (script 70). El tope de 500 líneas lo dice la base con su mensaje; aquí solo un
+    """Cuerpo de ``revisarCierreOrfeo`` (script 70). El tope de 200 líneas lo dice la base con su mensaje; aquí solo un
     techo de defensa."""
 
     model_config = ConfigDict(extra="forbid")
 
-    lineas: Annotated[list[LineaCierreOrfeoEntrada], Field(max_length=MAXIMO_LINEAS_ORFEO * 2)]
+    lineas: Annotated[list[LineaCierreOrfeoEntrada], Field(max_length=MAXIMO_LINEAS_ORFEO + 1)]
 
 
 class CierreOrfeoEntrada(RevisionCierreOrfeoEntrada):

@@ -11503,8 +11503,8 @@ begin
   if p_lineas is null or pg_catalog.jsonb_typeof(p_lineas) <> 'array' or pg_catalog.jsonb_array_length(p_lineas) = 0 then
     raise exception 'Pegue al menos una línea con el ORFEO de entrada y el radicado de respuesta.';
   end if;
-  if pg_catalog.jsonb_array_length(p_lineas) > 500 then
-    raise exception 'Se pueden cerrar hasta 500 requerimientos por vez.';
+  if pg_catalog.jsonb_array_length(p_lineas) > 200 then
+    raise exception 'Se pueden cerrar hasta 200 requerimientos por vez.';
   end if;
   v_hoy := public.hoy_colombia();
 

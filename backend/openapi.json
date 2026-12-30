@@ -1631,7 +1631,7 @@
             "items": {
               "$ref": "#/components/schemas/LineaCierreOrfeoEntrada"
             },
-            "maxItems": 1000,
+            "maxItems": 201,
             "title": "Lineas",
             "type": "array"
           },
@@ -6546,13 +6546,13 @@
       },
       "RevisionCierreOrfeoEntrada": {
         "additionalProperties": false,
-        "description": "Cuerpo de ``revisarCierreOrfeo`` (script 70). El tope de 500 líneas lo dice la base con su mensaje; aquí solo un\ntecho de defensa.",
+        "description": "Cuerpo de ``revisarCierreOrfeo`` (script 70). El tope de 200 líneas lo dice la base con su mensaje; aquí solo un\ntecho de defensa.",
         "properties": {
           "lineas": {
             "items": {
               "$ref": "#/components/schemas/LineaCierreOrfeoEntrada"
             },
-            "maxItems": 1000,
+            "maxItems": 201,
             "title": "Lineas",
             "type": "array"
           }

@@ -197,7 +197,7 @@ export function datosDemo(): Datos {
         'Pegue al menos una línea con el ORFEO de entrada y el radicado de respuesta.'
       );
     if (lineas.length > 500)
-      throw new ErrorDatos('otro', 'Se pueden cerrar hasta 500 requerimientos por vez.');
+      throw new ErrorDatos('otro', 'Se pueden cerrar hasta 200 requerimientos por vez.');
     const hoy = fechaColombia(new Date());
     const vistas = new Set<string>();
     const salidas = new Set<string>();

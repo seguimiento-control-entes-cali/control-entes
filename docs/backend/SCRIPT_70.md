@@ -124,10 +124,13 @@ cualquier cambio a esos requerimientos hasta que tengan nota.
 
 ## Huellas y pruebas (implementador, 30-dic-2026)
 
-- md5 de los archivos tal como están en Git (saltos LF, sin BOM): `70_cerrar_con_radicado_orfeo.sql` ace1e709552ad6b880b266c7811baa8f,
+- md5 de los archivos tal como están en Git (saltos LF, sin BOM): `70_cerrar_con_radicado_orfeo.sql` 3b6e76ad4a90a353adf14baba7c36d90,
   `consultas/lectura_previa_70.sql` aab0b347ef153083f9d75a35bfdf941d, `consultas/deshacer_70.sql` e171806b2984670e84cf18889a73cd91.
   Si un editor guarda el archivo con CRLF o BOM, la huella cambia: compárela sin ellos.
 - `tests/cerrar-con-orfeo-70.test.mjs`: 257 verificaciones en PGlite. Con `CE_PROBAR_COMO=antes` falla, como debe.
 - Mutaciones del script (programa del implementador, fuera del repositorio): 22 de 23 detectadas. La que no se detecta (no
   revisar «salida repetida» en las líneas SIN_RADICADO) es equivalente: esas líneas nunca entran en la lista de salidas.
 - Sin ejecutar en Supabase (ni prueba ni producción). Lo valida otro agente antes.
+- Tope por llamado: 200 líneas (en la base, la 3.0 y el backend). Con 200, el cuerpo más grande de estas rutas (unos
+  293 KB, solo ASCII) queda por debajo del de `PUT /api/v1/planes/{plan_id}`, y el tope de 2 MiB del backend lo cubre
+  aunque todo el texto lleve tildes (DISENO_BACKEND §22.2). La lista real tiene 64.

@@ -274,7 +274,7 @@ def validar_reapertura(motivo: str, estado: str) -> str | None:
 # escribir, como la pantalla.
 MENSAJE_MOTIVO_CIERRE_ORFEO: Final = "Escriba el motivo del cierre con ORFEO (mínimo 10 caracteres)."
 MENSAJE_MOTIVO_CIERRE_ORFEO_LARGO: Final = "El motivo del cierre con ORFEO admite hasta 1000 caracteres."
-MAXIMO_LINEAS_ORFEO: Final = 500
+MAXIMO_LINEAS_ORFEO: Final = 200
 
 
 def validar_motivo_cierre_orfeo(motivo: str) -> str | None:

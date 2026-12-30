@@ -61,8 +61,8 @@ describe('cierre con ORFEO · lector de la lista pegada', () => {
     expect(l.filter(x => x.linea).length).toBe(1);
   });
 
-  it('el tope es el de la base: 500 líneas (la lista real del 29-dic tiene 64)', () => {
-    expect(MAXIMO_LINEAS_ORFEO).toBe(500);
+  it('el tope es el de la base: 200 líneas (la lista real del 29-dic tiene 64)', () => {
+    expect(MAXIMO_LINEAS_ORFEO).toBe(200);
     const texto = Array.from(
       { length: 64 },
       (_, i) => `9000000000000${1000 + i} 9100000000000${1000 + i}`
