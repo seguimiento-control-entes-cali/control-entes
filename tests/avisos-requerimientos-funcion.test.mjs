@@ -81,8 +81,17 @@ class SMTPFalso {
 
 function clienteFalso() {
   const consulta = tabla => {
-    const q = { op: 'select', filtros: [], payload: null, opciones: null, devolver: false, columnas: '' };
-    const filas = () => S.tablas[tabla].filter(f => q.filtros.every(p => p(f)));
+    const q = { op: 'select', filtros: [], payload: null, opciones: null, devolver: false, columnas: '', orden: [], tope: null };
+    const filas = () => {
+      if (S.fallaTabla === tabla) throw new Error('tabla ' + tabla + ' no disponible (simulado)');
+      const l = S.tablas[tabla].filter(f => q.filtros.every(p => p(f)));
+      // Varias columnas de orden, en el orden en que se piden (como PostgREST: order=a,b)
+      const cmp = (x, y) => (x > y ? 1 : x < y ? -1 : 0);
+      if (q.orden.length) l.sort((a, b) => q.orden.reduce((r, c) => r || cmp(a[c], b[c]), 0));
+      const pedidas = q.tope === null ? l : l.slice(q.tope[0], q.tope[1]);
+      // Como Supabase («Max rows», 1000 por defecto; validación del PR #285): nunca más de MAX_FILAS filas, aunque se pidan más
+      return pedidas.slice(0, S.maxFilas ?? 1000);
+    };
     const ejecutar = () => {
       if (q.op === 'select') {
         const e = errorDeColumna();
@@ -144,6 +153,23 @@ function clienteFalso() {
       },
       lte(c, v) {
         q.filtros.push(f => String(f[c]) <= v);
+        return q;
+      },
+      // Timestamps: se comparan como instantes (PostgREST compara timestamptz, no texto)
+      gt(c, v) {
+        q.filtros.push(f => Date.parse(String(f[c]).replace(/(\.\d{3})\d+/, '$1')) > Date.parse(String(v).replace(/(\.\d{3})\d+/, '$1')));
+        return q;
+      },
+      order(c) {
+        q.orden.push(c);
+        return q;
+      },
+      limit(k) {
+        q.tope = [0, k];
+        return q;
+      },
+      range(a, b) {
+        q.tope = [a, b + 1];
         return q;
       },
       in(c, l) {
@@ -239,6 +265,8 @@ function reiniciar({ activo = true, copiaCi = 'enlace.ci@cali.gov.co', env = SEC
         { id: CI, email: 'ci.uno@cali.gov.co', rol: 'control_interno', activo: true }
       ],
       req_avisos: [],
+      audit_log: [],
+      historico_requerimientos: [],
       notificaciones: [],
       eventos_sistema: []
     }
@@ -510,6 +538,155 @@ S.tablas.requerimientos = [rq('28', '2026-12-28'), rq('04', '2027-01-04'), rq('2
     S.correos[0].content.includes('2026EE001227'), S.correos[0].content.includes('2026EE001205'), /Privada/.test(S.correos[0].content)],
     [true, true, false, false, false], 'Privada: sus requerimientos no salen en la copia');
   eq(S.tablas.req_avisos.map(a => a.requerimiento_id).filter(id => id.endsWith('1227') || id.endsWith('1205')), [], 'Privada: no se reservan');
+}
+AHORA = '2026-11-04T12:05:00Z';
+
+// ---------------------------------------------------------------- «Ya respondidos» (Erika, 29-dic-2026 noche)
+// 22. El 30-dic, sin nada por vencer ni vencido: la copia sale igual con los que ya tienen respuesta (en la app y en el
+//     Excel), con su radicado de respuesta; la Privada no; lo respondido antes del último envío no; el último envío avanza
+AHORA = '2026-12-30T13:00:00Z';
+reiniciar({ aDependencias: false });
+S.tablas.dependencias.push({ id: 30, nombre: 'Oficina de la Secretaría Privada y Despacho del Alcalde', activo: true });
+S.tablas.config[0].avisos_req_ultimo = '2026-12-29T13:00:00.000000+00:00';
+{
+  const cerrado = (k, fecha, extra = {}) => ({ ...rq(k, fecha), estado: 'cerrado', orfeo_salida: '20269999000012' + k, fecha_cierre: '2026-12-22', ...extra });
+  S.tablas.requerimientos = [cerrado('a1', '2026-12-10'), cerrado('a2', '2026-12-11'), cerrado('a3', '2026-12-12', { dependencia_id: 30 }),
+    cerrado('a4', '2026-12-14', { fecha_cierre: '2026-12-02' })];
+  const upd = (id, k, cuando) => ({ id, tabla: 'requerimientos', registro_id: rq(k).id, accion: 'UPDATE', created_at: cuando, payload: {}, cambios: { estado: { de: 'abierto', a: 'cerrado' } } });
+  const del = (id, k, fecha, cuando) => ({ id, tabla: 'requerimientos', registro_id: rq(k).id, accion: 'DELETE', created_at: cuando, payload: { ...rq(k, fecha), vigencia: 2026, hist_key: '2026|ENT-' + k + '|R-' + k + '|Secretaría Inventada' }, cambios: {} });
+  S.tablas.audit_log = [
+    upd(1, 'a2', '2026-12-29T12:00:00.000000+00:00'), // antes del último envío: ya no
+    upd(2, 'a1', '2026-12-29T15:00:00.000000+00:00'),
+    upd(3, 'a3', '2026-12-29T15:01:00.000000+00:00'), // Privada: nunca
+    upd(4, 'a4', '2026-12-29T15:02:00.000000+00:00'), // fecha de envío del 2-dic registrada hoy: sí
+    del(5, 'x1', '2026-12-18', '2026-12-29T17:33:00.000000+00:00'), // retirado por el Excel, respondido
+    del(6, 'x2', '2026-12-19', '2026-12-29T17:33:01.000000+00:00'), // retirado, sin respuesta en el histórico
+    { ...upd(7, 'a1', '2026-12-29T15:00:00.000000+00:00'), tabla: 'otra_tabla' }
+  ];
+  S.tablas.historico_requerimientos = [
+    { id: 1, vigencia: 2026, orfeo_entrada: 'ENT-x1', radicacion_ente: 'R-x1', organismo: 'Secretaría Inventada', orfeo_respuesta: '202688880000001201', fecha_respuesta: '2026-12-26', oportunidad: 'A tiempo' },
+    { id: 2, vigencia: 2026, orfeo_entrada: 'ENT-x2', radicacion_ente: 'R-x2', organismo: 'Secretaría Inventada', orfeo_respuesta: null, fecha_respuesta: null, oportunidad: 'Sin respuesta (vencida)' }
+  ];
+  const p = await llamar({ cron: false, token: jwt('aal2') });
+  eq([p.estado, p.cuerpo.copia_ci_respondidos, S.correos.length], [200, 3, 0], 'respondidos: la vista previa los cuenta sin enviar');
+  eq(S.tablas.config[0].avisos_req_ultimo, '2026-12-29T13:00:00.000000+00:00', 'respondidos: la vista previa no mueve el último envío');
+  const r = await llamar();
+  eq([r.estado, S.correos.length, r.cuerpo.copiaCi, r.cuerpo.copiaCiVencidos, r.cuerpo.copiaCiRespondidos, r.cuerpo.errores], [200, 1, 0, 0, 3, []],
+    'respondidos: sale la copia solo con los respondidos');
+  const c = S.correos[0];
+  eq([c.to, c.subject], ['enlace.ci@cali.gov.co', 'Copia: requerimientos respondidos'], 'respondidos: al enlace, asunto sin tildes');
+  eq(c.content.includes('Secretaría Inventada · Ya respondidos (3)'), true, 'respondidos: agrupados por dependencia');
+  eq(c.content.includes('radicado 2026EE0012a1, ORFEO 2026999900000012a1: Asunto inventado a1 (fecha límite 10 dic 2026; respondido el 22 dic 2026 con radicado de respuesta 20269999000012a1)'), true,
+    'respondidos: cerrado en la app con su radicado de respuesta');
+  eq(c.content.includes('Asunto inventado x1 (fecha límite 18 dic 2026; respondido el 26 dic 2026 con radicado de respuesta 202688880000001201)'), true,
+    'respondidos: retirado por el Excel con el radicado de respuesta del histórico');
+  eq(c.content.includes('Asunto inventado a4 (fecha límite 14 dic 2026; respondido el 2 dic 2026'), true, 'respondidos: fecha de envío anterior registrada hoy');
+  eq(['2026EE0012a2', '2026EE0012a3', '2026EE0012x2'].map(x => c.content.includes(x)), [false, false, false], 'respondidos: ni el de antes del último envío, ni la Privada, ni el sin respuesta');
+  eq(S.tablas.req_avisos.length, 0, 'respondidos: no se reserva nada en req_avisos (sin tabla nueva)');
+  // Hasta la hora de la lectura MENOS 5 minutos (validación del PR #285; reglas.js, marcaLectura)
+  eq(S.tablas.config[0].avisos_req_ultimo, '2026-12-30T12:55:00.000Z', 'respondidos: el último envío avanza a la hora de la lectura menos 5 minutos');
+  eq(S.tablas.notificaciones.map(x => [x.plantilla, x.n_items]), [['Copia a Control Interno: por vencer, vencidos y respondidos', 3]], 'respondidos: notificación');
+  eq(S.tablas.eventos_sistema.at(-1).detalle.copiaCiRespondidos, 3, 'respondidos: el evento los cuenta');
+  // Al día siguiente no se repiten
+  AHORA = '2026-12-31T13:00:00Z';
+  const r2 = await llamar();
+  eq([r2.estado, S.correos.length, r2.cuerpo.copiaCiRespondidos], [200, 1, 0], 'respondidos: el 31-dic no se repiten');
+}
+// 23. Si el correo con respondidos falla, el último envío NO avanza (salen al día siguiente)
+AHORA = '2026-12-30T13:00:00Z';
+reiniciar({ aDependencias: false });
+S.tablas.config[0].avisos_req_ultimo = '2026-12-29T13:00:00.000000+00:00';
+S.tablas.requerimientos = [{ ...rq('b1', '2026-12-10'), estado: 'cerrado', orfeo_salida: '2026999900001201', fecha_cierre: '2026-12-22' }];
+S.tablas.audit_log = [{ id: 1, tabla: 'requerimientos', registro_id: rq('b1').id, accion: 'UPDATE', created_at: '2026-12-29T15:00:00+00:00', payload: {}, cambios: { estado: { de: 'abierto', a: 'cerrado' } } }];
+S.fallaCorreo = () => true;
+{
+  const r = await llamar();
+  eq([r.estado, S.correos.length, r.cuerpo.copiaCiRespondidos, r.cuerpo.errores.length], [200, 0, 0, 1], 'correo falla: no sale');
+  eq(S.tablas.config[0].avisos_req_ultimo, '2026-12-29T13:00:00.000000+00:00', 'correo falla: el último envío no avanza');
+  S.fallaCorreo = null;
+  const r2 = await llamar();
+  eq([r2.cuerpo.copiaCiRespondidos, S.correos.length], [1, 1], 'correo falla: sale en el siguiente intento');
+}
+// 24. Si la auditoría no se puede leer: los vencidos salen como siempre, el error queda anotado y el último envío no avanza
+reiniciar({ aDependencias: false });
+S.tablas.config[0].avisos_req_ultimo = '2026-12-29T13:00:00.000000+00:00';
+S.tablas.requerimientos = [rq('28', '2026-12-28')];
+S.fallaTabla = 'audit_log';
+{
+  const r = await llamar();
+  eq([r.estado, S.correos.length, r.cuerpo.copiaCiVencidos, r.cuerpo.copiaCiRespondidos], [200, 1, 1, 0], 'sin auditoría: los vencidos salen');
+  eq([S.correos[0].subject, r.cuerpo.errores.some(e => e.includes('ya respondidos'))], ['Copia: requerimientos vencidos sin respuesta', true], 'sin auditoría: correo de siempre y error anotado');
+  eq(S.tablas.config[0].avisos_req_ultimo, '2026-12-29T13:00:00.000000+00:00', 'sin auditoría: el último envío no avanza');
+}
+// 25. Sin respondidos, el correo a CI del 30-dic es el mismo de antes (caso 16 repetido con auditoría vacía)
+reiniciar({ aDependencias: false });
+S.tablas.requerimientos = [rq('28', '2026-12-28'), rq('04', '2027-01-04')];
+{
+  const r = await llamar();
+  eq([r.cuerpo.copiaCiRespondidos, S.correos[0].subject, /respondid/i.test(S.correos[0].content)], [0, 'Copia: requerimientos por vencer y vencidos', false],
+    'sin respondidos: el correo de siempre');
+}
+// ---------------------------------------------------------------- Validación del PR #285 (validador, 29-dic-2026)
+const cierreAud = (id, k, cuando) => ({ id, tabla: 'requerimientos', registro_id: rq(k).id, accion: 'UPDATE', created_at: cuando, payload: {},
+  cambios: { estado: { de: 'abierto', a: 'cerrado' } } });
+const cerradoReq = (k, fecha) => ({ ...rq(k, fecha), estado: 'cerrado', orfeo_salida: '20269999000012' + k, fecha_cierre: '2026-12-22' });
+// 26. V-1: el histórico con más de 1000 respondidos en la vigencia: Supabase devuelve como máximo 1000 filas por consulta
+//     («Max rows»); el respondido que está después de la fila 1000 también debe salir (lectura por páginas)
+AHORA = '2026-12-30T13:00:00Z';
+reiniciar({ aDependencias: false });
+S.tablas.config[0].avisos_req_ultimo = '2026-12-29T13:00:00.000000+00:00';
+S.tablas.requerimientos = [];
+S.tablas.audit_log = [{ id: 1, tabla: 'requerimientos', registro_id: rq('y1').id, accion: 'DELETE', created_at: '2026-12-29T17:33:00+00:00',
+  payload: { ...rq('y1', '2026-12-18'), vigencia: 2026, hist_key: '2026|ENT-y1|R-y1|Secretaría Inventada' }, cambios: {} }];
+S.tablas.historico_requerimientos = Array.from({ length: 1500 }, (_, i) => ({ id: i + 1, vigencia: 2026, orfeo_entrada: 'OTRO-' + i, radicacion_ente: 'R', organismo: 'Secretaría Inventada',
+  orfeo_respuesta: '2026000000' + i, fecha_respuesta: '2026-12-01', oportunidad: 'A tiempo' }));
+S.tablas.historico_requerimientos.push({ id: 1501, vigencia: 2026, orfeo_entrada: 'ENT-y1', radicacion_ente: 'R-y1', organismo: 'Secretaría Inventada',
+  orfeo_respuesta: '202677770000001501', fecha_respuesta: '2026-12-26', oportunidad: 'Tardía' });
+{
+  const r = await llamar();
+  eq([r.cuerpo.copiaCiRespondidos, S.correos.length && S.correos[0].content.includes('con radicado de respuesta 202677770000001501')], [1, true],
+    'V-1: el respondido del Excel que está después de la fila 1000 del histórico también sale');
+}
+// 27. V-2: una respuesta cuya transacción terminó DESPUÉS de la lectura, con created_at anterior a la hora de la lectura (la
+//     hora de la fila es la del disparador, no la del commit): no se pierde, sale en la ejecución siguiente
+reiniciar({ aDependencias: false });
+S.tablas.config[0].avisos_req_ultimo = '2026-12-29T13:00:00.000000+00:00';
+S.tablas.requerimientos = [cerradoReq('z1', '2026-12-10')];
+{
+  const r1 = await llamar(); // 30-dic 13:00: la fila aún no se ve (transacción en curso)
+  eq([r1.cuerpo.copiaCiRespondidos, S.correos.length], [0, 0], 'V-2: en la primera ejecución no se ve');
+  S.tablas.audit_log.push(cierreAud(1, 'z1', '2026-12-30T12:59:58.000000+00:00')); // terminó a las 13:00:03
+  AHORA = '2026-12-31T13:00:00Z';
+  const r2 = await llamar();
+  eq([r2.cuerpo.copiaCiRespondidos, S.correos.length], [1, 1], 'V-2: sale en la ejecución siguiente');
+}
+// 28. V-3: más de 1000 cambios en la auditoría desde el último envío y un cierre con id MAYOR pero created_at MENOR que los
+//     demás (created_at se toma antes del candado de la cadena): no se pierde (se lee en orden de created_at)
+AHORA = '2026-12-30T13:00:00Z';
+reiniciar({ aDependencias: false });
+S.tablas.config[0].avisos_req_ultimo = '2026-12-29T13:00:00.000000+00:00';
+S.tablas.requerimientos = [cerradoReq('w1', '2026-12-10')];
+S.tablas.audit_log = Array.from({ length: 1000 }, (_, i) => ({ id: i + 1, tabla: 'requerimientos', registro_id: 'otro-' + i, accion: 'UPDATE',
+  created_at: new DateReal(DateReal.UTC(2026, 11, 29, 16, 0, 0) + i * 1000).toISOString(), payload: {}, cambios: { asunto: { de: 'a', a: 'b' } } }));
+S.tablas.audit_log.push(cierreAud(1001, 'w1', '2026-12-29T15:00:00.000000+00:00'));
+{
+  const r = await llamar();
+  AHORA = '2026-12-31T13:00:00Z';
+  const r2 = await llamar();
+  eq(r.cuerpo.copiaCiRespondidos + r2.cuerpo.copiaCiRespondidos, 1, 'V-3: el cierre con id mayor y created_at menor sale una vez');
+}
+// 29. V-4: el último envío nunca va hacia atrás (un último envío sin margen, de la versión anterior, 2 minutos antes)
+AHORA = '2026-12-30T13:00:00Z';
+reiniciar({ aDependencias: false });
+S.tablas.config[0].avisos_req_ultimo = '2026-12-30T12:58:00.000Z';
+S.tablas.requerimientos = [cerradoReq('v1', '2026-12-10')];
+S.tablas.audit_log = [cierreAud(1, 'v1', '2026-12-30T12:57:00.000000+00:00')]; // ya lo cubría el envío de las 12:58
+{
+  await llamar();
+  eq(S.tablas.config[0].avisos_req_ultimo, '2026-12-30T12:58:00.000Z', 'V-4: el último envío no retrocede');
+  AHORA = '2026-12-31T13:00:00Z';
+  const r2 = await llamar();
+  eq(r2.cuerpo.copiaCiRespondidos, 0, 'V-4: lo anterior al último envío no se repite');
 }
 AHORA = '2026-11-04T12:05:00Z';
 

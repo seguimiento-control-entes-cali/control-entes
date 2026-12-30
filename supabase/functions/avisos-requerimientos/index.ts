@@ -16,6 +16,13 @@
 //     vencido cada uno; cada vencido se le informa una sola vez por fecha límite (tipo 'copia_ci_vencido' en req_avisos).
 //     Si el 69 no está (la restricción de req_avisos rechaza ese tipo), los vencidos NO se envían (no se pueden reservar y
 //     se repetirían cada día) y la respuesta lo dice en restriccion_69 = false.
+//   * «Ya respondidos» (Erika, 29-dic-2026 noche: «informa que estos ya tienen respuesta con su respectivo radicado de
+//     respuesta»): la copia trae también, por dependencia, los requerimientos de la ventana de vencidos que recibieron
+//     respuesta desde el último envío (config.avisos_req_ultimo), con su radicado de respuesta. El momento se lee de
+//     audit_log (cerrados en la app y retirados por la carga del Excel con respuesta en el histórico; reglas.js,
+//     elegirRespondidos). Sin script SQL ni reservas: si el correo que los lleva falla o no se pudieron leer, NO se avanza
+//     avisos_req_ultimo, para que salgan al día siguiente. avisos_req_ultimo guarda hasta dónde se leyó (la hora de la
+//     ejecución menos 5 minutos; reglas.js, marcaLectura) y el histórico se lee por páginas de 1000.
 // Las reglas están en ./reglas.js (pruebas en tests/avisos-requerimientos.test.cjs).
 //
 // Quién la llama:
@@ -33,8 +40,8 @@ import { createClient } from 'jsr:@supabase/supabase-js@2.45.4';
 import { SMTPClient } from 'https://deno.land/x/denomailer@1.6.0/mod.ts';
 import {
   armarCopiaCi, armarCorreo, claveAviso, copiaValida, correosAdministradores, debeCorrer, destinatarios,
-  desdeLectura, elegirAvisos, enviarADependencias, faltaColumna68, faltaRestriccion69, hastaFecha, hoyColombia, planEnvio, porDependencia,
-  titularDe
+  desdeLectura, desdeRespondidos, elegirAvisos, elegirRespondidos, enviarADependencias, faltaColumna68, faltaRestriccion69, hastaFecha, hoyColombia, marcaLectura,
+  msDe, planEnvio, porDependencia, RESPONDIDA_EXCEL, titularDe
 } from './reglas.js';
 
 const CORS = {
@@ -92,10 +99,10 @@ Deno.serve(async req => {
   // Script 68: avisos_req_a_dependencias. Si la columna aún no existe (68 sin ejecutar), se lee sin ella y el aviso va
   // SOLO a Control Interno (lo seguro y lo que Erika decidió el 29-dic-2026); la respuesta lo dice en columna_68.
   let columna68 = true;
-  let { data: cfg, error: eCfg } = await db.from('config').select('avisos_req_activo, avisos_req_copia_ci, avisos_req_a_dependencias').eq('id', 1).maybeSingle();
+  let { data: cfg, error: eCfg } = await db.from('config').select('avisos_req_activo, avisos_req_copia_ci, avisos_req_ultimo, avisos_req_a_dependencias').eq('id', 1).maybeSingle();
   if (eCfg && faltaColumna68(eCfg)) {
     columna68 = false;
-    ({ data: cfg, error: eCfg } = await db.from('config').select('avisos_req_activo, avisos_req_copia_ci').eq('id', 1).maybeSingle());
+    ({ data: cfg, error: eCfg } = await db.from('config').select('avisos_req_activo, avisos_req_copia_ci, avisos_req_ultimo').eq('id', 1).maybeSingle());
   }
   if (eCfg) return responder({ error: 'Falta ejecutar supabase/66_avisos_requerimientos.sql: ' + eCfg.message }, 500);
   const aDependencias = enviarADependencias(cfg);
@@ -106,6 +113,10 @@ Deno.serve(async req => {
   const copiaCi = String(cfg?.avisos_req_copia_ci ?? '').trim().toLowerCase();
   if (!copiaValida(copiaCi)) return responder({ error: 'El correo del enlace de Control Interno debe ser @cali.gov.co.' }, 500);
 
+  // Hasta dónde se lee la auditoría: será el nuevo avisos_req_ultimo. Es la hora MENOS 5 minutos (reglas.js, marcaLectura;
+  // validación del PR #285): created_at es la hora en que empezó el disparador, no la del commit, y una transacción aún sin
+  // terminar dejaría filas con created_at anterior que esta lectura no ve y la siguiente ya no buscaría.
+  const marca = marcaLectura(Date.now());
   // 3. Datos: solo los requerimientos abiertos con fecha límite entre el inicio de la ventana de vencidos (el menor entre
   // el primer día del mes y hace 7 días; script 69) y dentro de 15 días
   const [deps, dir, reqs, entes, perfiles, envs] = await Promise.all([
@@ -123,8 +134,52 @@ Deno.serve(async req => {
   const admins = correosAdministradores(perfiles.data ?? []);
   const enviados = new Set((envs.data ?? []).map(e => claveAviso(e.requerimiento_id, e.tipo, e.fecha_limite)));
   const elegidos = elegirAvisos({ hoy, requerimientos: reqs.data ?? [], enviados, dependencias: depN });
+
+  // 3b. «Ya respondidos» (29-dic-2026): respuestas registradas desde el último envío, leídas de la auditoría
+  const desdeResp = desdeRespondidos(hoy, cfg?.avisos_req_ultimo ?? null);
+  // Nunca hacia atrás (dos ejecuciones con menos de 5 minutos entre ellas no vuelven a informar lo ya informado)
+  let respondidos: Record<string, unknown>[] = [], errorRespondidos = '', auditoriaTruncada = false,
+    marcaUltimo = msDe(marca) > msDe(desdeResp) ? marca : desdeResp;
+  try {
+    const aud = await db.from('audit_log').select('id, registro_id, accion, payload, cambios, created_at')
+      .eq('tabla', 'requerimientos').in('accion', ['UPDATE', 'DELETE']).gt('created_at', desdeResp).lte('created_at', marca)
+      .order('created_at', { ascending: true }).order('id', { ascending: true }).limit(1000);
+    if (aud.error) throw new Error(aud.error.message);
+    const filasAud = aud.data ?? [];
+    // Más de 1000 cambios desde el último envío: se informan los primeros (en orden) y el último envío queda en el último
+    // leído, para que el resto salga al día siguiente. Se ordena por created_at (no por id): el id lo da el orden del candado
+    // de la cadena, y created_at se toma antes de ese candado (01_schema.sql:187-189), así que pueden no ir en el mismo orden.
+    auditoriaTruncada = filasAud.length >= 1000;
+    if (auditoriaTruncada) marcaUltimo = String(filasAud[filasAud.length - 1].created_at);
+    const idsCerrados = [...new Set(filasAud.filter(a => a.accion === 'UPDATE' && a.cambios?.estado?.a === 'cerrado').map(a => String(a.registro_id)))];
+    const actuales = new Map<string, Record<string, unknown>>();
+    for (let i = 0; i < idsCerrados.length; i += 100) {
+      const r = await db.from('requerimientos')
+        .select('id, radicado, hist_key, asunto, fecha_limite, ente_id, dependencia_id, estado, orfeo_salida, fecha_cierre')
+        .in('id', idsCerrados.slice(i, i + 100));
+      if (r.error) throw new Error(r.error.message);
+      for (const x of r.data ?? []) actuales.set(String(x.id), x);
+    }
+    const vigs = [...new Set(filasAud.filter(a => a.accion === 'DELETE' && a.payload?.hist_key).map(a => Number(a.payload.vigencia)).filter(Number.isFinite))];
+    const historico: Record<string, unknown>[] = [];
+    if (vigs.length) {
+      // Por páginas de 1000 (validación del PR #285): PostgREST de Supabase devuelve como máximo «Max rows» filas (1000 por
+      // defecto) aunque se pidan más, sin error; con ~1000 casos al año, una sola vigencia puede pasar de 1000 respondidos
+      for (let desde = 0; ; desde += 1000) {
+        const h = await db.from('historico_requerimientos')
+          .select('id, vigencia, orfeo_entrada, radicacion_ente, organismo, orfeo_respuesta, fecha_respuesta, oportunidad')
+          .in('vigencia', vigs).in('oportunidad', RESPONDIDA_EXCEL).order('id', { ascending: true }).range(desde, desde + 999);
+        if (h.error) throw new Error(h.error.message);
+        historico.push(...(h.data ?? []));
+        if ((h.data ?? []).length < 1000) break;
+      }
+    }
+    respondidos = elegirRespondidos({ hoy, desde: desdeResp, auditoria: filasAud, actuales, historico, dependencias: depN });
+  } catch (e) {
+    errorRespondidos = (e as Error).message;
+  }
   // Solo Control Interno (68 en false o sin ejecutar): grupos vacío, así no se reserva ni envía nada a las dependencias
-  const plan = planEnvio({ elegidos, aDependencias, copiaCi });
+  const plan = planEnvio({ elegidos, aDependencias, copiaCi, respondidos });
   const grupos = plan.grupos;
 
   // Vista previa: lo que se enviaría hoy, sin enviar ni reservar nada. La lista de dependencias se muestra siempre
@@ -137,17 +192,21 @@ Deno.serve(async req => {
     });
     return responder({ ok: true, vista_previa: true, hoy, dia_habil: debeCorrer(hoy), activo: !!cfg?.avisos_req_activo,
       copia_ci: copiaCi, copia_ci_requerimientos: copiaCi ? elegidos.copiaCi.length : 0,
-      copia_ci_vencidos: copiaCi ? elegidos.copiaCiVencido.length : 0, administradores: admins,
+      copia_ci_vencidos: copiaCi ? elegidos.copiaCiVencido.length : 0, copia_ci_respondidos: plan.copiaRespondidos.length,
+      ...(errorRespondidos ? { error_respondidos: errorRespondidos } : {}), administradores: admins,
       dependencias: lista, sin_dependencia: elegidos.sinDependencia.length, a_dependencias: aDependencias, columna_68: columna68 });
   }
 
   const SMTP_USER = (Deno.env.get('SMTP_USER') ?? '').toLowerCase();
   const SMTP_PASS = Deno.env.get('SMTP_PASS') ?? '';
-  const resultado = { enviados: 0, avisos: 0, copiaCi: 0, copiaCiVencidos: 0, sinCorreo: [] as string[], errores: [] as string[],
+  const resultado = { enviados: 0, avisos: 0, copiaCi: 0, copiaCiVencidos: 0, copiaCiRespondidos: 0, sinCorreo: [] as string[], errores: [] as string[],
     sinDependencia: elegidos.sinDependencia.length };
   // Script 69: si la restricción de req_avisos aún no acepta 'copia_ci_vencido', queda en false y los vencidos no salen
   let restriccion69 = true;
-  const hayCopia = plan.copia.length > 0 || plan.copiaVencido.length > 0;
+  // Si hay respondidos y el correo que los lleva no sale (o no se pudieron leer), no se avanza avisos_req_ultimo
+  let avanzarUltimo = !errorRespondidos;
+  if (errorRespondidos) resultado.errores.push(`Copia a Control Interno (ya respondidos): ${errorRespondidos}`);
+  const hayCopia = plan.copia.length > 0 || plan.copiaVencido.length > 0 || plan.copiaRespondidos.length > 0;
   if ((grupos.size || hayCopia) && (!SMTP_USER || !SMTP_PASS)) return responder({ error: 'Faltan los secretos SMTP_USER y SMTP_PASS de la función.' }, 500);
 
   // Reserva: solo quedan las filas que nadie había registrado (otra ejecución el mismo día no las repite)
@@ -231,20 +290,24 @@ Deno.serve(async req => {
             ids.push(...(reservadas ?? []).map(x => x.id));
           }
         }
-        if (lista.length || vencidos.length) {
-          const correo = armarCopiaCi({ requerimientos: lista, vencidos, dependencias: depN, entes: enteN, sitio: SITIO, hoy, aDependencias });
+        const respondidosCi = plan.copiaRespondidos;
+        if (lista.length || vencidos.length || respondidosCi.length) {
+          const correo = armarCopiaCi({ requerimientos: lista, vencidos, respondidos: respondidosCi, dependencias: depN, entes: enteN, sitio: SITIO, hoy, aDependencias });
           try {
             await smtp.send({ from: `Despacho del Alcalde <${SMTP_USER}>`, to: copiaCi, subject: correo.asunto, content: correo.texto, html: correo.html });
             resultado.enviados++;
             resultado.copiaCi = lista.length;
             resultado.copiaCiVencidos = vencidos.length;
+            resultado.copiaCiRespondidos = respondidosCi.length;
             await db.from('notificaciones').insert({
               organismo: 'Control Interno', destinatario: '', telefono: '', correo: copiaCi, canal: 'correo',
-              plantilla: vencidos.length ? 'Copia a Control Interno: por vencer y vencidos' : 'Copia a Control Interno: vencen en 2 días hábiles',
+              plantilla: respondidosCi.length ? 'Copia a Control Interno: por vencer, vencidos y respondidos'
+                : vencidos.length ? 'Copia a Control Interno: por vencer y vencidos' : 'Copia a Control Interno: vencen en 2 días hábiles',
               n_items: correo.n, mensaje: correo.texto, enviado_por: null
             });
           } catch (e) {
             await db.from('req_avisos').delete().in('id', ids);
+            if (respondidosCi.length) avanzarUltimo = false;
             resultado.errores.push(`Copia a Control Interno: ${(e as Error).message}`);
             console.error('Error enviando la copia a', copiaCi, '-', (e as Error).message);
           }
@@ -259,14 +322,15 @@ Deno.serve(async req => {
   await evento(resultado.errores.length ? 'error' : 'info',
     resultado.errores.length
       ? `Aviso de requerimientos con ${resultado.errores.length} error(es)`
-      : `Aviso de requerimientos: ${resultado.enviados} correo(s), ${resultado.avisos} aviso(s), ${resultado.copiaCi} por vencer y ${resultado.copiaCiVencidos} vencido(s) en la copia a Control Interno`,
+      : `Aviso de requerimientos: ${resultado.enviados} correo(s), ${resultado.avisos} aviso(s), ${resultado.copiaCi} por vencer, ${resultado.copiaCiVencidos} vencido(s) y ${resultado.copiaCiRespondidos} ya respondido(s) en la copia a Control Interno`,
     { errores: resultado.errores.slice(0, 10), error: resultado.errores[0] ?? null, sinCorreo: resultado.sinCorreo, sinDependencia: resultado.sinDependencia, hoy,
-      aDependencias, columna68, restriccion69 },
+      aDependencias, columna68, restriccion69, copiaCiRespondidos: resultado.copiaCiRespondidos, desdeRespondidos: desdeResp,
+      auditoriaTruncada, avanzarUltimo },
     usuario);
   await db.from('config').update({
-    avisos_req_ultimo: new Date().toISOString(),
+    ...(avanzarUltimo ? { avisos_req_ultimo: marcaUltimo } : {}),
     avisos_req_ultimo_detalle: (aDependencias ? '' : 'Solo al enlace de Control Interno: ') +
-      `${resultado.enviados} correos, ${resultado.avisos} avisos, ${resultado.copiaCi} por vencer y ${resultado.copiaCiVencidos} vencidos en la copia a Control Interno; ${resultado.sinCorreo.length} dependencias sin titular con correo; ${resultado.errores.length} errores`
+      `${resultado.enviados} correos, ${resultado.avisos} avisos, ${resultado.copiaCi} por vencer, ${resultado.copiaCiVencidos} vencidos y ${resultado.copiaCiRespondidos} ya respondidos en la copia a Control Interno; ${resultado.sinCorreo.length} dependencias sin titular con correo; ${resultado.errores.length} errores`
   }).eq('id', 1);
   return responder({ ok: true, hoy, ...resultado, a_dependencias: aDependencias, columna_68: columna68, restriccion_69: restriccion69, ...(plan.nota ? { nota: plan.nota } : {}) });
 });
