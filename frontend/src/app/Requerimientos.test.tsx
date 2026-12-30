@@ -210,7 +210,7 @@ describe('3.0 · Tablero y Requerimientos (demo)', () => {
       target: { value: 'La respuesta ya está radicada en ORFEO' }
     });
     fireEvent.click(cerrar);
-    expect(await screen.findByText(/1 requerimiento cerrado con el radicado ORFEO/)).toBeTruthy();
+    expect(await screen.findByText(/^1 requerimiento cerrado con ORFEO\. El motivo quedó en la auditoría\.$/)).toBeTruthy();
   });
 
   it('Super administrador: en el detalle de un abierto ve «Cerrar con radicado ORFEO (sin PDF)»', async () => {
