@@ -4,7 +4,12 @@ import { describe, expect, it } from 'vitest';
 import { datosSupabase } from '../src/datos/supabase';
 import { datosApi, ESCRITURAS } from '../src/datos/api';
 import { crearClienteApi } from '../src/datos/api/cliente';
-import { fechaIso, leerListaPegada, MAXIMO_LINEAS_ORFEO } from '../src/dominio/cierre-orfeo';
+import {
+  fechaIso,
+  leerListaPegada,
+  MAXIMO_LINEAS_ORFEO,
+  validarNotaLineaOrfeo
+} from '../src/dominio/cierre-orfeo';
 import { validarMotivoCierreOrfeo } from '../src/dominio/requerimientos';
 
 const E1 = '900000000000000001';
@@ -63,6 +68,36 @@ describe('cierre con ORFEO · lector de la lista pegada', () => {
       (_, i) => `9000000000000${1000 + i} 9100000000000${1000 + i}`
     ).join('\n');
     expect(leerListaPegada(texto).filter(x => x.linea).length).toBe(64);
+  });
+});
+
+describe('cierre con ORFEO · sin radicado de salida (respondido como anexo, 30-dic-2026)', () => {
+  const NOTA = 'Respondido en ORFEO como anexo, sin radicado de salida (anexo ficticio)';
+  it('«ORFEO<TAB>SIN_RADICADO<TAB>nota»: todo lo que sigue es la nota, con espacios y comas', () => {
+    const l = leerListaPegada(
+      `${E1}\tSIN_RADICADO\t${NOTA}, revisado\n${E2} sin_radicado ; ${NOTA}\n${E1.slice(0, -1)}3\t${S1}`
+    );
+    expect(l.map(x => x.linea)).toEqual([
+      { entrada: E1, salida: 'SIN_RADICADO', nota: NOTA + ', revisado' },
+      { entrada: E2, salida: 'SIN_RADICADO', nota: NOTA },
+      { entrada: E1.slice(0, -1) + '3', salida: S1 }
+    ]);
+  });
+
+  it('la nota es obligatoria (10 a 1000) y el ORFEO de entrada no se repite', () => {
+    const l = leerListaPegada(
+      [
+        `${E1}\tSIN_RADICADO`,
+        `${E1}\tSIN_RADICADO\tcorta`,
+        `${E2}\tSIN_RADICADO\t${NOTA}`,
+        `${E2}\t${S2}`
+      ].join('\n')
+    );
+    const falta =
+      'Sin radicado de salida hace falta una nota (mínimo 10 caracteres), p. ej. «Respondido en ORFEO como anexo».';
+    expect(l.map(x => x.error)).toEqual([falta, falta, null, 'ORFEO de entrada repetido en la lista.']);
+    expect(validarNotaLineaOrfeo('x'.repeat(1001))).toBe('La nota de la línea admite hasta 1000 caracteres.');
+    expect(validarNotaLineaOrfeo('  ' + 'x'.repeat(10) + '  ')).toBeNull();
   });
 });
 

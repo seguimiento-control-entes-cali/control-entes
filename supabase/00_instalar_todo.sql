@@ -11339,6 +11339,15 @@ select
 --     D · Disparador NUEVO trg_req_z70_cierre_orfeo (antes de insertar o actualizar): con usuario, esas cuatro columnas
 --         solo cambian por la función (marca req.cerrar_orfeo durante su update). Al registrar uno nuevo quedan vacías
 --         aunque la app mande otra cosa. Sin usuario (SQL Editor, tareas del servidor), igual que antes.
+--     E · SIN RADICADO DE SALIDA (decisión de Erika del 30-dic-2026): un requerimiento respondido en ORFEO como ANEXO,
+--         sin radicado de salida, se cierra en el mismo lote con salida = 'SIN_RADICADO' y una NOTA propia por línea
+--         (obligatoria, de 10 a 1000 caracteres; p. ej. «Respondido en ORFEO como anexo, sin radicado de salida»). Queda
+--         orfeo_salida NULO y la nota en la columna NUEVA cierre_orfeo_nota (y en la auditoría). No hace falta cambiar
+--         la regla requerimientos_cierre_ok (01:112-116): con orfeo_salida nulo su comparación da NULL y PostgreSQL
+--         acepta un CHECK que da NULL, así que NUNCA rechazó un cerrado sin radicado (hueco de la 01, comprobado en
+--         PGlite). Para que ese hueco no quede abierto, la guarda del 70 (D) rechaza, para todos y también desde el SQL
+--         Editor, dejar un requerimiento cerrado sin radicado de salida y sin nota. No borra ni quita nada: se puede
+--         ejecutar con el conector.
 --   La carga del Excel NO reabre ni pisa un requerimiento cerrado así: cargar_historico (58:93-108) solo retira los
 --   ABIERTOS que el Excel ya no trae y sembrar_desde_historico (64) solo agrega los que no tienen hist_key en la app; uno
 --   cerrado conserva su hist_key y su cierre (lo prueba tests/cerrar-con-orfeo-70.test.mjs).
@@ -11392,8 +11401,13 @@ begin
                 and ((column_name = 'cierre_orfeo_motivo' and data_type <> 'text')
                   or (column_name = 'cierre_orfeo_por' and data_type <> 'uuid')
                   or (column_name = 'cierre_orfeo_por_email' and data_type <> 'text')
-                  or (column_name = 'cierre_orfeo_at' and data_type <> 'timestamp with time zone'))) then
+                  or (column_name = 'cierre_orfeo_at' and data_type <> 'timestamp with time zone')
+                  or (column_name = 'cierre_orfeo_nota' and data_type <> 'text'))) then
     raise exception 'requerimientos ya tiene una columna del cierre con ORFEO con otro tipo. No se cambió nada.';
+  end if;
+  if not exists (select 1 from pg_constraint where conrelid = 'public.requerimientos'::regclass
+                   and conname = 'requerimientos_cierre_ok' and contype = 'c') then
+    raise exception 'Falta la regla del cierre (requerimientos_cierre_ok, script 01). No se cambió nada.';
   end if;
   if exists (select 1 from pg_trigger where tgname = 'trg_req_z70_cierre_orfeo' and tgrelid = 'public.requerimientos'::regclass
                and tgfoid <> coalesce(to_regprocedure('public.req_cierre_orfeo_guard()'), 0)) then
@@ -11406,6 +11420,8 @@ alter table public.requerimientos add column if not exists cierre_orfeo_motivo t
 alter table public.requerimientos add column if not exists cierre_orfeo_por uuid;
 alter table public.requerimientos add column if not exists cierre_orfeo_por_email text;
 alter table public.requerimientos add column if not exists cierre_orfeo_at timestamptz;
+alter table public.requerimientos add column if not exists cierre_orfeo_nota text;
+comment on column public.requerimientos.cierre_orfeo_nota is 'Nota propia de la línea en «Cerrar con ORFEO»; obligatoria si se cerró SIN radicado de salida (respondido como anexo; script 70).';
 comment on column public.requerimientos.cierre_orfeo_motivo is 'Por qué se cerró con el radicado ORFEO de respuesta y sin PDF (obligatorio; script 70). Las anteriores quedan en la auditoría.';
 comment on column public.requerimientos.cierre_orfeo_por is 'Quién lo cerró con el radicado ORFEO de respuesta, sin PDF (lo anota la base; script 70).';
 comment on column public.requerimientos.cierre_orfeo_at is 'Cuándo se cerró con el radicado ORFEO de respuesta, sin PDF (lo anota la base; script 70).';
@@ -11414,6 +11430,11 @@ comment on column public.requerimientos.cierre_orfeo_at is 'Cuándo se cerró co
 create or replace function public.req_cierre_orfeo_guard()
 returns trigger language plpgsql set search_path = '' as $$
 begin
+  -- E · para TODOS (también el SQL Editor): un cerrado sin radicado de salida lleva nota (tapa el hueco de la regla 01)
+  if new.estado = 'cerrado' and new.orfeo_salida is null
+     and pg_catalog.length(pg_catalog.btrim(coalesce(new.cierre_orfeo_nota, ''))) = 0 then
+    raise exception 'Un requerimiento cerrado sin radicado ORFEO de salida debe tener la nota del cierre (respondido como anexo). No se guardó.';
+  end if;
   if auth.uid() is null or coalesce(current_setting('req.cerrar_orfeo', true), '') = '1' then
     return new;
   end if;
@@ -11422,11 +11443,12 @@ begin
     new.cierre_orfeo_por := null;
     new.cierre_orfeo_por_email := null;
     new.cierre_orfeo_at := null;
+    new.cierre_orfeo_nota := null;
     return new;
   end if;
-  if (new.cierre_orfeo_motivo, new.cierre_orfeo_por, new.cierre_orfeo_por_email, new.cierre_orfeo_at)
+  if (new.cierre_orfeo_motivo, new.cierre_orfeo_por, new.cierre_orfeo_por_email, new.cierre_orfeo_at, new.cierre_orfeo_nota)
      is distinct from
-     (old.cierre_orfeo_motivo, old.cierre_orfeo_por, old.cierre_orfeo_por_email, old.cierre_orfeo_at) then
+     (old.cierre_orfeo_motivo, old.cierre_orfeo_por, old.cierre_orfeo_por_email, old.cierre_orfeo_at, old.cierre_orfeo_nota) then
     raise exception 'Un requerimiento se cierra sin PDF solo con «Cerrar con ORFEO», que exige el motivo. Si la pantalla no lo ofrece, recargue la aplicación.';
   end if;
   return new;
@@ -11451,6 +11473,9 @@ declare
   v_ids      uuid[] := '{}';
   v_salidas  text[] := '{}';
   v_validas  int := 0;
+  v_sin_rad  int := 0;
+  v_nota     text;
+  v_sin      boolean;
   e          jsonb;
   i          int;
   v_ent      text;
@@ -11497,6 +11522,9 @@ begin
     v_idtxt := pg_catalog.btrim(coalesce(e ->> 'id', ''));
     v_sal := pg_catalog.btrim(coalesce(e ->> 'salida', ''));
     v_ftxt := pg_catalog.btrim(coalesce(e ->> 'fecha', ''));
+    v_nota := pg_catalog.regexp_replace(coalesce(e ->> 'nota', ''), '^[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+|[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+$', '', 'g');
+    -- Respondido como anexo, sin radicado de salida (E): salida = 'SIN_RADICADO' y nota obligatoria
+    v_sin := pg_catalog.upper(v_sal) = 'SIN_RADICADO';
 
     -- El requerimiento: por su id o por el ORFEO de entrada
     if v_idtxt <> '' then
@@ -11517,9 +11545,13 @@ begin
       v_estado := 'incompleta';
       v_detalle := 'Falta el ORFEO de entrada o el radicado de respuesta.';
     else
+      -- El 2.º campo de hist_key puede traer DOS ORFEO de entrada separados por « - » (p. ej. «<orfeo1> - <orfeo2>»):
+      -- se compara con cada uno, no con el campo entero. Si el ORFEO está en más de un abierto, la línea es «ambiguo».
       select count(*), count(*) filter (where q.estado = 'abierto') into v_total, v_abiertos
         from public.requerimientos q
-       where (q.hist_key is not null and pg_catalog.btrim(pg_catalog.split_part(q.hist_key, '|', 2)) = v_ent)
+       where (q.hist_key is not null and exists (
+                select 1 from pg_catalog.unnest(pg_catalog.regexp_split_to_array(pg_catalog.split_part(q.hist_key, '|', 2), '\s+-\s+')) o(n)
+                 where pg_catalog.btrim(o.n) = v_ent))
           or (q.hist_key is null and q.radicado = pg_catalog.upper(v_ent));
       if v_total = 0 then
         v_estado := 'no_encontrado';
@@ -11529,7 +11561,9 @@ begin
         v_detalle := 'Hay ' || v_abiertos || ' requerimientos abiertos con ese ORFEO de entrada: ciérrelos uno por uno desde su detalle.';
       else
         select * into r from public.requerimientos q
-         where (q.hist_key is not null and pg_catalog.btrim(pg_catalog.split_part(q.hist_key, '|', 2)) = v_ent)
+         where (q.hist_key is not null and exists (
+                select 1 from pg_catalog.unnest(pg_catalog.regexp_split_to_array(pg_catalog.split_part(q.hist_key, '|', 2), '\s+-\s+')) o(n)
+                 where pg_catalog.btrim(o.n) = v_ent))
             or (q.hist_key is null and q.radicado = pg_catalog.upper(v_ent))
          order by (q.estado = 'abierto') desc, q.fecha_cierre desc nulls last
          limit 1;
@@ -11550,16 +11584,22 @@ begin
       if v_sal = '' then
         v_estado := 'incompleta';
         v_detalle := 'Falta el radicado de respuesta.';
-      elsif v_sal !~ '^[0-9]{10,20}$' then
+      elsif not v_sin and v_sal !~ '^[0-9]{10,20}$' then
         v_estado := 'salida_mal_escrita';
-        v_detalle := 'El radicado de respuesta debe tener entre 10 y 20 dígitos, sin letras ni espacios.';
+        v_detalle := 'El radicado de respuesta debe tener entre 10 y 20 dígitos, sin letras ni espacios (o SIN_RADICADO con una nota).';
+      elsif v_sin and pg_catalog.length(v_nota) < 10 then
+        v_estado := 'nota_faltante';
+        v_detalle := 'Sin radicado de salida hace falta una nota de la línea (mínimo 10 caracteres), p. ej. «Respondido en ORFEO como anexo».';
+      elsif pg_catalog.length(v_nota) > 1000 then
+        v_estado := 'nota_faltante';
+        v_detalle := 'La nota de la línea admite hasta 1000 caracteres.';
       elsif r.id = any (v_ids) then
         v_estado := 'repetido';
         v_detalle := 'Este requerimiento ya está en otra línea de la lista.';
-      elsif v_sal = any (v_salidas) then
+      elsif not v_sin and v_sal = any (v_salidas) then
         v_estado := 'salida_repetida';
         v_detalle := 'Ese radicado de respuesta ya está en otra línea de la lista.';
-      elsif exists (select 1 from public.requerimientos q where q.orfeo_salida = v_sal and q.id <> r.id) then
+      elsif not v_sin and exists (select 1 from public.requerimientos q where q.orfeo_salida = v_sal and q.id <> r.id) then
         v_estado := 'salida_usada';
         v_detalle := 'Ese radicado de respuesta ya cerró otro requerimiento.';
       elsif v_ftxt <> '' then
@@ -11590,16 +11630,21 @@ begin
     if v_estado = 'lista' then
       v_validas := v_validas + 1;
       v_ids := v_ids || r.id;
-      v_salidas := v_salidas || v_sal;
+      if v_sin then
+        v_sin_rad := v_sin_rad + 1;
+      else
+        v_salidas := v_salidas || v_sal;
+      end if;
     end if;
     v_lineas := v_lineas || pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object(
-      'linea', i, 'entrada', v_ent, 'salida', v_sal, 'fecha', coalesce(v_fecha, case when v_estado = 'lista' then v_hoy end),
+      'linea', i, 'entrada', v_ent, 'salida', case when v_sin then null else v_sal end, 'sin_radicado', v_sin,
+      'nota', nullif(v_nota, ''), 'fecha', coalesce(v_fecha, case when v_estado = 'lista' then v_hoy end),
       'estado', v_estado, 'detalle', v_detalle, 'id', r.id, 'radicado', r.radicado, 'vigencia', r.vigencia,
       'ente', v_ente, 'dependencia', v_dep, 'asunto', r.asunto));
   end loop;
 
   return pg_catalog.jsonb_build_object('revisadas', pg_catalog.jsonb_array_length(p_lineas), 'validas', v_validas,
-                                       'hoy', v_hoy, 'lineas', v_lineas);
+                                       'sin_radicado', v_sin_rad, 'hoy', v_hoy, 'lineas', v_lineas);
 end $$;
 revoke all on function public.revisar_cierre_orfeo(jsonb) from public, anon, authenticated, service_role;
 grant execute on function public.revisar_cierre_orfeo(jsonb) to authenticated, service_role;
@@ -11616,6 +11661,7 @@ declare
   l        jsonb;
   v_estado text;
   v_n      int := 0;
+  v_sin    int := 0;
   v_out    jsonb := '[]'::jsonb;
 begin
   -- Sin usuario: como en revisar_cierre_orfeo (SQL Editor o conector sí; la API sin usuario no). La auditoría lo anota
@@ -11653,6 +11699,7 @@ begin
     begin
       update public.requerimientos
          set estado = 'cerrado', orfeo_salida = l ->> 'salida', fecha_cierre = (l ->> 'fecha')::date,
+             cierre_orfeo_nota = l ->> 'nota',
              soporte_path = null, soporte_hash = null,
              cierre_orfeo_motivo = v_motivo, cierre_orfeo_por = v_uid, cierre_orfeo_por_email = v_email,
              cierre_orfeo_at = now()
@@ -11662,18 +11709,21 @@ begin
         l ->> 'linea', l ->> 'salida';
     end;
     v_n := v_n + 1;
+    if (l ->> 'sin_radicado')::boolean then
+      v_sin := v_sin + 1;
+    end if;
     v_out := v_out || pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object(
       'linea', (l ->> 'linea')::int, 'id', l ->> 'id', 'radicado', l ->> 'radicado', 'entrada', l ->> 'entrada',
-      'salida', l ->> 'salida', 'fecha', l ->> 'fecha'));
+      'salida', l ->> 'salida', 'sin_radicado', (l ->> 'sin_radicado')::boolean, 'nota', l ->> 'nota', 'fecha', l ->> 'fecha'));
   end loop;
   perform set_config('req.interno', '', true);
   perform set_config('req.cerrar_orfeo', '', true);
   if v_uid is null then
     insert into public.eventos_sistema (origen, nivel, mensaje, detalle, usuario)
-    values ('script-70', 'info', 'Cerrados ' || v_n || ' requerimiento(s) con el radicado ORFEO de respuesta, sin PDF',
-            pg_catalog.jsonb_build_object('cerrados', v_n, 'motivo', v_motivo, 'requerimientos', v_out), 'sistema');
+    values ('script-70', 'info', 'Cerrados ' || v_n || ' requerimiento(s) con ORFEO, sin PDF (' || v_sin || ' sin radicado de salida)',
+            pg_catalog.jsonb_build_object('cerrados', v_n, 'sin_radicado', v_sin, 'motivo', v_motivo, 'requerimientos', v_out), 'sistema');
   end if;
-  return pg_catalog.jsonb_build_object('cerrados', v_n, 'requerimientos', v_out);
+  return pg_catalog.jsonb_build_object('cerrados', v_n, 'sin_radicado', v_sin, 'requerimientos', v_out);
 end $$;
 revoke all on function public.cerrar_con_orfeo(jsonb, text) from public, anon, authenticated, service_role;
 grant execute on function public.cerrar_con_orfeo(jsonb, text) to authenticated, service_role;
@@ -11701,7 +11751,8 @@ end $$;
 select
   (select count(*) from information_schema.columns
     where table_schema = 'public' and table_name = 'requerimientos'
-      and column_name in ('cierre_orfeo_motivo', 'cierre_orfeo_por', 'cierre_orfeo_por_email', 'cierre_orfeo_at')) = 4 as columnas_cierre_orfeo,
+      and column_name in ('cierre_orfeo_motivo', 'cierre_orfeo_por', 'cierre_orfeo_por_email', 'cierre_orfeo_at',
+                          'cierre_orfeo_nota')) = 5                       as columnas_cierre_orfeo,
   (select prosecdef and proconfig = array['search_path=""'] from pg_proc
     where oid = 'public.cerrar_con_orfeo(jsonb,text)'::regprocedure)
     and has_function_privilege('authenticated', 'public.cerrar_con_orfeo(jsonb,text)', 'execute')

@@ -4,11 +4,13 @@
 --     permiso de ejecución a authenticated): el botón «Cerrar con ORFEO» de la 3.0 mostrará el error de permisos. Cerrar
 --     vuelve a ser solo con el PDF (cerrar_requerimiento, 47), como antes del 70. La guarda del cierre del 39 no se toca.
 --   · El disparador trg_req_z70_cierre_orfeo SIGUE ACTIVO (no se desactiva ni se quita): las columnas del cierre con ORFEO
---     (cierre_orfeo_motivo, cierre_orfeo_por, cierre_orfeo_por_email, cierre_orfeo_at) siguen sin poder escribirse a mano
+--     (cierre_orfeo_motivo, cierre_orfeo_por, cierre_orfeo_por_email, cierre_orfeo_at, cierre_orfeo_nota) siguen sin poder escribirse a mano
 --     por la API (misma razón que la O-1 del 63: sin ella, quien pueda actualizar requerimientos escribiría un motivo o
 --     una persona falsos).
 --   · NO reabre nada: los requerimientos ya cerrados con ORFEO siguen cerrados, con su radicado de respuesta y su motivo
 --     (en las columnas y en la auditoría). Si alguno se cerró por error, se reabre con «Reabrir» (63), con motivo.
+--   · La guarda sigue exigiendo la nota a todo cerrado sin radicado de salida (los respondidos como anexo). No cambia
+--     ningún dato.
 --   · Para volver a ofrecer «Cerrar con ORFEO», ejecutar el 70 otra vez.
 -- =====================================================================
 begin;

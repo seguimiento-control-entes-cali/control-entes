@@ -66,6 +66,8 @@ import {
 } from '../../dominio/requerimientos';
 import {
   SALIDA_ORFEO,
+  SIN_RADICADO,
+  validarNotaLineaOrfeo,
   type CierreOrfeoHecho,
   type LineaOrfeo,
   type LineaRevisada,
@@ -200,9 +202,12 @@ export function datosDemo(): Datos {
     const vistas = new Set<string>();
     const salidas = new Set<string>();
     let validas = 0;
+    let sinRad = 0;
     const revisadas = lineas.map((l, i): LineaRevisada => {
       const entrada = (l.entrada ?? '').trim();
       const salida = (l.salida ?? '').trim();
+      const sin = salida.toUpperCase() === SIN_RADICADO;
+      const nota = (l.nota ?? '').trim();
       const clave = (l.id ?? '').trim() || entrada.toUpperCase();
       const t = reqs.find(x =>
         l.id ? x.id === l.id.trim() : x.radicado.toUpperCase() === entrada.toUpperCase()
@@ -213,13 +218,15 @@ export function datosDemo(): Datos {
         [estado, detalle] = ['incompleta', 'Falta el ORFEO de entrada o el radicado de respuesta.'];
       else if (!t) [estado, detalle] = ['no_encontrado', 'No hay un requerimiento con ese ORFEO de entrada.'];
       else if (t.estado === 'cerrado') [estado, detalle] = ['ya_cerrado', 'Ya está cerrado.'];
-      else if (!SALIDA_ORFEO.test(salida))
+      else if (!sin && !SALIDA_ORFEO.test(salida))
         [estado, detalle] = ['salida_mal_escrita', 'El radicado de respuesta debe tener de 10 a 20 números.'];
+      else if (sin && validarNotaLineaOrfeo(nota))
+        [estado, detalle] = ['nota_faltante', validarNotaLineaOrfeo(nota) ?? ''];
       else if (vistas.has(t.id))
         [estado, detalle] = ['repetido', 'Este requerimiento ya está en otra línea.'];
-      else if (salidas.has(salida))
+      else if (!sin && salidas.has(salida))
         [estado, detalle] = ['salida_repetida', 'Esa respuesta ya está en otra línea.'];
-      else if (reqs.some(x => x.orfeo_salida === salida))
+      else if (!sin && reqs.some(x => x.orfeo_salida === salida))
         [estado, detalle] = ['salida_usada', 'Ese radicado de respuesta ya cierra otro requerimiento.'];
       const fecha = l.fecha?.trim() || (estado === 'lista' ? hoy : null);
       if (estado === 'lista' && fecha && (fecha > hoy || (t && fecha < t.fecha_radicacion)))
@@ -230,12 +237,15 @@ export function datosDemo(): Datos {
       if (estado === 'lista' && t) {
         validas++;
         vistas.add(t.id);
-        salidas.add(salida);
+        if (sin) sinRad++;
+        else salidas.add(salida);
       }
       return {
         linea: i + 1,
         entrada,
-        salida,
+        salida: sin ? null : salida,
+        sin_radicado: sin,
+        nota: nota || null,
         fecha,
         estado,
         detalle,
@@ -247,7 +257,7 @@ export function datosDemo(): Datos {
         asunto: t?.asunto ?? null
       };
     });
-    return { revisadas: lineas.length, validas, hoy, lineas: revisadas };
+    return { revisadas: lineas.length, validas, sin_radicado: sinRad, hoy, lineas: revisadas };
   };
   const alertasLog: { requerimiento_id: string; canal: string }[] = [];
   // Planes de mejoramiento de la demostración (los mismos de la 2.x, ficticios)
@@ -1798,7 +1808,7 @@ export function datosDemo(): Datos {
             `Línea ${mala.linea} (${mala.entrada || mala.id || ''}): ${mala.detalle}. No se cerró ninguno.`
           );
         const motivo = motivoPedido.trim();
-        const hecho: CierreOrfeoHecho = { cerrados: 0, requerimientos: [] };
+        const hecho: CierreOrfeoHecho = { cerrados: 0, sin_radicado: 0, requerimientos: [] };
         for (const l of revision.lineas) {
           const t = reqs.find(x => x.id === l.id);
           if (!t) continue;
@@ -1810,10 +1820,19 @@ export function datosDemo(): Datos {
             soporte_path: null,
             soporte_hash: null
           });
-          auditar('requerimientos', 'UPDATE', t.id, { ...t, cierre_orfeo_motivo: motivo }, p.correo, {
-            ...diferencias(antes, { ...t }),
-            cierre_orfeo_motivo: { de: null, a: motivo }
-          });
+          auditar(
+            'requerimientos',
+            'UPDATE',
+            t.id,
+            { ...t, cierre_orfeo_motivo: motivo, cierre_orfeo_nota: l.nota },
+            p.correo,
+            {
+              ...diferencias(antes, { ...t }),
+              cierre_orfeo_motivo: { de: null, a: motivo },
+              ...(l.nota ? { cierre_orfeo_nota: { de: null, a: l.nota } } : {})
+            }
+          );
+          if (l.sin_radicado) hecho.sin_radicado++;
           hecho.cerrados++;
           hecho.requerimientos.push({
             linea: l.linea,
@@ -1821,6 +1840,8 @@ export function datosDemo(): Datos {
             radicado: t.radicado,
             entrada: l.entrada,
             salida: l.salida,
+            sin_radicado: l.sin_radicado,
+            nota: l.nota,
             fecha: l.fecha ?? ''
           });
         }

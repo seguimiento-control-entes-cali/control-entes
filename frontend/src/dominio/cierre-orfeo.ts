@@ -2,16 +2,21 @@
 // ORFEO o de Excel con dos columnas, el ORFEO de entrada y el radicado ORFEO de respuesta (y, si quiere, la fecha de la
 // respuesta). Este lector solo arma las líneas y marca lo que está mal escrito; quién puede, si el requerimiento existe,
 // si sigue abierto y si la respuesta ya se usó lo decide la base (revisar_cierre_orfeo), que repite cada revisión.
+// Respondido en ORFEO como ANEXO, sin radicado de salida (decisión de Erika del 30-dic-2026): «ORFEO<TAB>SIN_RADICADO<TAB>
+// nota», con una nota propia obligatoria; queda sin ORFEO de salida y la nota en la auditoría.
 
 /**
- * Una línea para la base: {entrada o id, salida, fecha?} (los mismos nombres de revisar_cierre_orfeo). La lista pegada
+ * Una línea para la base: {entrada o id, salida, fecha?, nota?} (los mismos nombres de revisar_cierre_orfeo). La lista pegada
  * trae el ORFEO de entrada; el detalle de un requerimiento manda su id.
  */
 export interface LineaOrfeo {
   entrada?: string;
   id?: string;
+  /** El radicado de respuesta o {@link SIN_RADICADO}. */
   salida: string;
   fecha?: string;
+  /** Nota propia de la línea; obligatoria con SIN_RADICADO (10 a 1000 caracteres). */
+  nota?: string;
 }
 
 /** Lo que el lector entendió de cada renglón pegado; `error` = por qué no se envía. */
@@ -24,6 +29,19 @@ export interface LineaLeida {
 
 /** Igual que la base: el radicado de respuesta son de 10 a 20 dígitos (requerimientos_cierre_ok, 01_schema.sql). */
 export const SALIDA_ORFEO = /^\d{10,20}$/;
+/** Lo que se escribe en la columna de respuesta cuando se respondió como anexo, sin radicado de salida. */
+export const SIN_RADICADO = 'SIN_RADICADO';
+/** Límites de la nota de la línea, los mismos de la base (revisar_cierre_orfeo). */
+export const NOTA_LINEA_ORFEO = { minimo: 10, maximo: 1000 } as const;
+const SIN_RAD = /^(\S+?)[\t;, ]+SIN_RADICADO(?:[\t;, ]+([\s\S]*))?$/i;
+/** Revisa la nota de una línea sin radicado (sin contar los espacios de los lados). Devuelve el error o null. */
+export function validarNotaLineaOrfeo(nota: string): string | null {
+  const n = nota.trim();
+  if (n.length < NOTA_LINEA_ORFEO.minimo)
+    return 'Sin radicado de salida hace falta una nota (mínimo 10 caracteres), p. ej. «Respondido en ORFEO como anexo».';
+  if (n.length > NOTA_LINEA_ORFEO.maximo) return 'La nota de la línea admite hasta 1000 caracteres.';
+  return null;
+}
 /** Tope de líneas por llamado, el mismo de la base (500). */
 export const MAXIMO_LINEAS_ORFEO = 500;
 
@@ -47,6 +65,7 @@ export function fechaIso(texto: string): string | null {
  * Lee la lista pegada. Separadores: tabulador (lo que copia Excel), «;», «,» o espacios. Se ignoran los renglones
  * vacíos, los que empiezan con «#» y un encabezado sin dígitos (p. ej. «ORFEO entrada  Radicado respuesta»). Marca:
  * falta la respuesta, respuesta mal escrita, fecha mal escrita, columnas de más y repetidos (entrada o respuesta).
+ * Con «SIN_RADICADO» en la columna de respuesta, todo lo que sigue es la nota (puede llevar espacios y comas).
  */
 export function leerListaPegada(texto: string): LineaLeida[] {
   const salida: LineaLeida[] = [];
@@ -56,6 +75,18 @@ export function leerListaPegada(texto: string): LineaLeida[] {
     const t = crudo.trim();
     if (!t || t.startsWith('#')) return;
     if (!/\d/.test(t)) return; // encabezado
+    const leidaSin = (linea: LineaOrfeo | null, error: string | null) =>
+      salida.push({ renglon: i + 1, texto: t, linea, error });
+    const sin = SIN_RAD.exec(t);
+    if (sin) {
+      const entrada = sin[1] ?? '';
+      const nota = (sin[2] ?? '').trim();
+      const e = validarNotaLineaOrfeo(nota);
+      if (e) return leidaSin(null, e);
+      if (entradas.has(entrada)) return leidaSin(null, 'ORFEO de entrada repetido en la lista.');
+      entradas.add(entrada);
+      return leidaSin({ entrada, salida: SIN_RADICADO, nota }, null);
+    }
     const campos = t
       .split(/[\t;,]+|\s+/)
       .map(c => c.trim())
@@ -94,12 +125,16 @@ export type EstadoLineaOrfeo =
   | 'repetido'
   | 'salida_repetida'
   | 'salida_usada'
-  | 'fecha_invalida';
+  | 'fecha_invalida'
+  | 'nota_faltante';
 
 export interface LineaRevisada {
   linea: number;
   entrada: string;
-  salida: string;
+  /** Nulo si se cierra sin radicado de salida. */
+  salida: string | null;
+  sin_radicado: boolean;
+  nota: string | null;
   fecha: string | null;
   estado: EstadoLineaOrfeo;
   detalle: string;
@@ -114,18 +149,23 @@ export interface LineaRevisada {
 export interface RevisionCierreOrfeo {
   revisadas: number;
   validas: number;
+  /** De las válidas, cuántas se cierran sin radicado de salida. */
+  sin_radicado: number;
   hoy: string;
   lineas: LineaRevisada[];
 }
 
 export interface CierreOrfeoHecho {
   cerrados: number;
+  sin_radicado: number;
   requerimientos: {
     linea: number;
     id: string;
     radicado: string;
     entrada: string;
-    salida: string;
+    salida: string | null;
+    sin_radicado: boolean;
+    nota: string | null;
     fecha: string;
   }[];
 }
@@ -141,7 +181,8 @@ export const ESTADO_LINEA_ORFEO: Record<EstadoLineaOrfeo, string> = {
   repetido: 'Repetido en la lista',
   salida_repetida: 'Respuesta repetida en la lista',
   salida_usada: 'La respuesta ya cierra otro requerimiento',
-  fecha_invalida: 'Fecha no válida'
+  fecha_invalida: 'Fecha no válida',
+  nota_faltante: 'Falta la nota (sin radicado)'
 };
 
 /** Asunto corto para la tabla de vista previa. */

@@ -174,7 +174,9 @@ for (const completa of [false, true]) {
   eq(booleanos(v2), booleanos(v), `${nombre}: repetir el 70 da lo mismo`);
   const l1 = (await d.exec(LECTURA)).at(-1).rows[0];
   eq([l1.estado, Number(l1.columnas_cierre_orfeo), l1.funciones_70, l1.guarda_cierre_orfeo, Number(l1.cerrados_con_orfeo)],
-    ['con el 70', 4, true, true, 0], `${nombre}: lectura previa después`);
+    ['con el 70', 5, true, true, 0], `${nombre}: lectura previa después`);
+  eq([Number(l0.cerrados_sin_radicado), Number(l1.cerrados_sin_radicado)], [0, 0],
+    `${nombre}: ningún cerrado sin radicado de salida antes ni después del 70`);
   eq([l1.requerimientos, l1.abiertos, l1.cerrados, l1.cerrados_sin_pdf, l1.auditoria, l1.eslabones_rotos].map(Number),
     [l0.requerimientos, l0.abiertos, l0.cerrados, l0.cerrados_sin_pdf, l0.auditoria, l0.eslabones_rotos].map(Number),
     `${nombre}: el 70 no cambia datos`);
@@ -489,6 +491,7 @@ for (const completa of [false, true]) {
 // sin usuario (SQL Editor) los revisa y los cierra todos, con un solo evento 'script-70' y la cadena íntegra.
 {
   const d = await base();
+  await d.exec(SCRIPT);
   const VIG25 = 2025;
   const N = 70;
   const filas = Array.from({ length: N }, (_, i) => ({
@@ -498,12 +501,85 @@ for (const completa of [false, true]) {
     fecha_respuesta: null, respondio: 'No', tardia: 'No aplica', oportunidad: 'Sin respuesta (vencida)',
     retraso_dias_habiles: null, dias_habiles_responder: null, estado_excel: null, observaciones: null, fila_excel: i + 1
   }));
+  // Dos ORFEO de entrada en el mismo campo, separados por « - » (forma real de hist_key: «2025|<o1> - <o2>|…»):
+  // D(1)-D(2) están en un solo abierto (se encuentra por cualquiera); D(3) está en DOS abiertos (ambiguo).
+  const D = k => `92000000000000${String(k).padStart(4, '0')}`;
+  const doble = (k, orfeo, org) => ({ ...filas[0], radicacion_ente: `OF-70-D${k}`, orfeo_entrada: orfeo, organismo: org,
+    asunto: `PRUEBA 70 · doble ${k}`, fila_excel: 900 + k });
   await d.query('select public.cargar_historico($1::jsonb)', [
-    JSON.stringify({ vigencias: [VIG25], archivos: ['lote_ficticio_2025.xlsx'], corte: '2025-12-31', filas })
+    JSON.stringify({ vigencias: [VIG25], archivos: ['lote_ficticio_2025.xlsx'], corte: '2025-12-31', filas: [...filas,
+      doble(1, `${D(1)} - ${D(2)}`, d.ORG.A), doble(2, `${D(3)} - ${D(4)}`, d.ORG.A), doble(3, D(3), d.ORG.B)] })
   ]);
+  const rd = await flujo(d, [
+    REVISAR('sql', [{ entrada: D(2), salida: SAL(6001) }, { entrada: D(3), salida: SAL(6002) }, { entrada: D(4), salida: SAL(6003) }]),
+    CERRAR('sql', [{ entrada: D(2), salida: SAL(6001) }, { entrada: D(3), salida: SAL(6002) }]),
+    CERRAR('sql', [{ entrada: D(1), salida: SAL(6001) }]),
+    LEER(`select concat_ws('|', estado, orfeo_salida) as v from public.requerimientos where asunto = 'PRUEBA 70 · doble 1'`),
+    REVISAR('sql', [{ entrada: `${D(1)} - ${D(2)}`, salida: SAL(6001) }])
+  ]);
+  eq(res(rd[0])?.lineas.map(l => l.estado), ['lista', 'ambiguo', 'lista'],
+    'dos ORFEO en un campo: se encuentra por el 2.º número; el que está en dos abiertos es «ambiguo»');
+  eq(res(rd[0])?.lineas[0].asunto, 'PRUEBA 70 · doble 1', 'dos ORFEO: encuentra el requerimiento correcto');
+  contiene(res(rd[1]), 'No se cerró ninguno', 'dos ORFEO: con un par ambiguo el lote no se aplica');
+  eq(res(rd[2])?.cerrados, 1, 'dos ORFEO: también se encuentra por el 1.er número y se cierra');
+  eq(res(rd[3]), `cerrado|${SAL(6001)}`, 'dos ORFEO: queda cerrado con su respuesta');
+  eq(res(rd[4])?.lineas[0].estado, 'no_encontrado', 'dos ORFEO: el campo entero no se toma como un ORFEO de entrada');
+
+  // SIN radicado de salida (respondido en ORFEO como anexo; decisión de Erika del 30-dic-2026): salida 'SIN_RADICADO' y
+  // una nota propia por línea, obligatoria. Queda orfeo_salida nulo y la nota en su columna y en la auditoría.
+  const NOTA = 'Respondido en ORFEO como anexo, sin radicado de salida (anexo ficticio)';
+  const ra = await flujo(d, [
+    REVISAR('admin', [{ entrada: ENT(1000), salida: 'SIN_RADICADO', nota: NOTA }, { entrada: ENT(1001), salida: 'SIN_RADICADO' },
+      { entrada: ENT(1002), salida: 'sin_radicado', nota: ' corta ' }, { entrada: ENT(1003), salida: SAL(7001) },
+      { entrada: ENT(1004), salida: 'SIN_RADICADO', nota: 'x'.repeat(1001) }]),
+    CERRAR('admin', [{ entrada: ENT(1000), salida: 'SIN_RADICADO', nota: NOTA }, { entrada: ENT(1001), salida: 'SIN_RADICADO' }]),
+    CERRAR('admin', [{ entrada: ENT(1000), salida: 'SIN_RADICADO', nota: NOTA }, { entrada: ENT(1005), salida: 'SIN_RADICADO', nota: NOTA },
+      { entrada: ENT(1003), salida: SAL(7001) }]),
+    LEER(`select concat_ws('|', estado, coalesce(orfeo_salida, 'nulo'), fecha_cierre is not null, coalesce(soporte_path, '-'),
+                 cierre_orfeo_nota, cierre_orfeo_motivo is not null) as v from public.requerimientos where asunto = 'PRUEBA 70 · lote 0'`),
+    LEER(`select count(*)::int as v from public.audit_log where tabla = 'requerimientos' and accion = 'UPDATE'
+             and cambios ? 'cierre_orfeo_nota' and cambios -> 'cierre_orfeo_nota' ->> 'a' = '${NOTA}'`),
+    LEER(`select coalesce(cierre_orfeo_nota, 'nula') as v from public.requerimientos where asunto = 'PRUEBA 70 · lote 3'`),
+    ['admin', `update public.requerimientos set cierre_orfeo_nota = 'Nota inventada a mano' where asunto = 'PRUEBA 70 · lote 6' returning 1`],
+    LEER(`with m as (select set_config('req.interno', '1', true) as x)
+          update public.requerimientos set estado = 'cerrado', fecha_cierre = '2025-04-01' from m
+           where asunto = 'PRUEBA 70 · lote 7' returning 1 as v`),
+    LEER(`with m as (select set_config('req.interno', '1', true) as x)
+          update public.requerimientos set estado = 'cerrado', fecha_cierre = '2025-04-01', cierre_orfeo_nota = 'Nota desde el SQL Editor'
+            from m where asunto = 'PRUEBA 70 · lote 8' returning 1 as v`),
+    ['admin', `select 1 as v from public.reabrir_requerimiento((select id from public.requerimientos where asunto = 'PRUEBA 70 · lote 0'),
+               'Se cerró sin radicado por error')`],
+    LEER(`select concat_ws('|', estado, coalesce(orfeo_salida, 'nulo'), fecha_cierre is null) as v from public.requerimientos
+           where asunto = 'PRUEBA 70 · lote 0'`),
+    CERRAR('sql', [{ entrada: ENT(1010), salida: 'SIN_RADICADO', nota: NOTA }]),
+    LEER(`select concat_ws('|', count(*), max((detalle ->> 'sin_radicado')::int)) as v from public.eventos_sistema where origen = 'script-70'`),
+    LEER(`select (select count(*) from (select id, prev_hash, lag(hash) over (order by id) as ant from public.audit_log) x
+                   where x.ant is not null and x.prev_hash <> x.ant)::int as v`)
+  ]);
+  const rev = res(ra[0]);
+  eq(rev?.lineas.map(l => l.estado), ['lista', 'nota_faltante', 'nota_faltante', 'lista', 'nota_faltante'],
+    'sin radicado: la nota es obligatoria (falta, corta o de más de 1000), «sin_radicado» en minúsculas también vale');
+  eq([rev?.validas, rev?.sin_radicado], [2, 1], 'sin radicado: la revisión cuenta aparte los que se cierran sin radicado');
+  eq([rev?.lineas[0].salida, rev?.lineas[0].sin_radicado, rev?.lineas[0].nota], [null, true, NOTA],
+    'sin radicado: la vista previa muestra la salida vacía, la marca y la nota');
+  eq([rev?.lineas[3].salida, rev?.lineas[3].sin_radicado], [SAL(7001), false], 'con radicado: igual que antes');
+  contiene(res(ra[1]), 'No se cerró ninguno', 'sin radicado: una línea sin nota y el lote no se aplica (todo o nada)');
+  eq([res(ra[2])?.cerrados, res(ra[2])?.sin_radicado], [3, 2], 'sin radicado: en el mismo lote, 2 sin radicado y 1 con radicado');
+  eq(res(ra[3]), `cerrado|nulo|t|-|${NOTA}|t`, 'sin radicado: cerrado, ORFEO de salida nulo, fecha de hoy, sin PDF, nota y motivo');
+  eq(res(ra[4]), 2, 'sin radicado: la nota de cada una de las dos líneas queda en la auditoría');
+  eq(res(ra[5]), 'nula', 'con radicado y sin nota: la columna nota queda vacía');
+  contiene(res(ra[6]), '«Cerrar con ORFEO»', 'sin radicado: la nota no se escribe a mano por la API');
+  contiene(res(ra[7]), 'debe tener la nota del cierre', 'sin radicado: ni siquiera desde el SQL Editor se cierra sin radicado y sin nota (la regla 01 no lo impedía)');
+  eq(res(ra[8]), 1, 'sin radicado: desde el SQL Editor, con nota, la base lo acepta');
+  eq(res(ra[9]), 1, 'sin radicado: «Reabrir» (63) funciona igual con uno cerrado sin radicado');
+  eq(res(ra[10]), 'abierto|nulo|t', 'sin radicado: reabierto queda abierto, sin ORFEO y sin fecha de cierre');
+  eq(res(ra[11])?.cerrados, 1, 'sin radicado: también sin usuario (SQL Editor)');
+  eq(res(ra[12]), '1|1', "sin radicado: el evento 'script-70' cuenta los cerrados sin radicado");
+  eq(res(ra[13]), 0, 'sin radicado: la cadena de auditoría sigue íntegra');
   const LOTE = filas.map((f, i) => ({ entrada: f.orfeo_entrada, salida: SAL(5000 + i) }));
   const r = await flujo(d, [
-    LEER(`select count(*)::int as v from public.requerimientos where vigencia = ${VIG25} and estado = 'abierto'`),
+    LEER(`select count(*)::int as v from public.requerimientos where vigencia = ${VIG25} and estado = 'abierto'
+            and asunto like 'PRUEBA 70 · lote %'`),
     REVISAR('sql', LOTE),
     CERRAR('sql', LOTE),
     LEER(`select count(*)::int as v from public.requerimientos where vigencia = ${VIG25} and estado = 'cerrado'
