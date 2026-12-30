@@ -542,6 +542,15 @@ export function escenario(e: Entrada): Paso[] {
     'plan: nace en ejecución',
     guardarEn('-', 'plan', () => plan(0, { estado: 'en_ejecucion' }))
   );
+  // Script 60: la ventana ofrece «Cerrado» también al crear y entonces manda el motivo (Formularios.tsx, `cierra`)
+  paso(
+    'ci',
+    'planes.guardar',
+    'plan: nace cerrado con su motivo',
+    guardarEn('-', 'plan', () =>
+      plan(0, { estado: 'cerrado', cierre_motivo: 'Cerrado por la Contraloría (dato ficticio)' })
+    )
+  );
   paso(
     'ci',
     'planes.guardar',
@@ -553,6 +562,14 @@ export function escenario(e: Entrada): Paso[] {
   );
   paso('admin', 'planes.guardar', 'plan: actualizar uno que no existe', d =>
     d.planes.guardar('plan', plan(0), NO_EXISTE)
+  );
+  // Ediciones a la vez (PR #254): con la versión vigente se guarda; con una vieja, el mismo aviso en los dos caminos
+  paso('ci', 'planes.guardar', 'plan: actualizar con la versión vigente', async (d, m) => {
+    const p = (await d.planes.datos()).planes.find(x => x.id === de(m, 'plan')) ?? falta('el plan');
+    return d.planes.guardar('plan', { observaciones: 'con versión' }, p.id, p.updated_at);
+  });
+  paso('admin', 'planes.guardar', 'plan: actualizar con una versión vieja', (d, m) =>
+    d.planes.guardar('plan', { observaciones: 'pisaría' }, de(m, 'plan'), '2000-01-01T00:00:00+00:00')
   );
   const hallazgo = (m: Memoria, x: number, cambios: Record<string, unknown> = {}) => ({
     plan_id: de(m, 'plan'),

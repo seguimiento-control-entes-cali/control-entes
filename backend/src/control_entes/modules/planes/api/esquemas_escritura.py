@@ -67,6 +67,9 @@ class PlanNuevo(BaseModel):
     representante_legal: Texto
     ordenador_gasto: Texto
     observaciones: Texto
+    # Script 60: un plan que se crea ya «Cerrado» lleva su motivo (``Formularios.tsx``, ``cierra`` también al crear; la
+    # base lo exige también en el ``insert``, ``60_motivo_cierre_y_eliminacion.sql:119``). Si no llega, queda nulo.
+    cierre_motivo: Motivo | None = None
 
 
 class PlanCambios(BaseModel):

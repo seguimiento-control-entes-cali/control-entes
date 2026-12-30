@@ -351,10 +351,16 @@ export function datosApi(c: ClienteApi): DatosApi {
     },
     planes: {
       datos: () => c.pedir<DatosPlanes>('GET', '/planes/datos'),
-      async guardar(tipo, datos, n) {
+      async guardar(tipo, datos, n, version) {
         const ruta = RUTA_PLANES[tipo];
+        // Ediciones a la vez (PR #254), igual que Supabase: con la versión que se abrió (plan, hallazgo o acción), el
+        // backend responde 409 con MENSAJE_CONFLICTO si otra persona cambió el registro después (planes/api/rutas.py)
+        const conVersion = !!version && (tipo === 'plan' || tipo === 'hall' || tipo === 'acc');
         const r = n
-          ? await c.pedir<{ id: string }>('PUT', ruta + '/' + id(n), { json: datos })
+          ? await c.pedir<{ id: string }>('PUT', ruta + '/' + id(n), {
+              json: datos,
+              consulta: conVersion ? { version } : undefined
+            })
           : await c.pedir<{ id: string }>('POST', ruta, { json: datos });
         return String(r.id);
       },

@@ -6,8 +6,10 @@ pero no puede cambiar es 403 con el texto de la 3.0."""
 from __future__ import annotations
 
 from collections.abc import Mapping
+from datetime import datetime
 
 from control_entes.modules.planes.dominio.escrituras import (
+    MENSAJE_CONFLICTO,
     MENSAJE_NADA_QUE_GUARDAR,
     MENSAJE_NO_EXISTE,
     MENSAJE_SIN_PERMISO,
@@ -18,9 +20,10 @@ from control_entes.modules.planes.dominio.escrituras import (
     TipoBorrable,
     TipoConMotivo,
     valores_para_bd,
+    version_para_bd,
 )
 from control_entes.modules.planes.dominio.modelos import MENSAJE_PLAN_NO_EXISTE
-from control_entes.shared.errores import DatosRechazados, NoEncontrado, SinPermiso
+from control_entes.shared.errores import Conflicto, DatosRechazados, NoEncontrado, SinPermiso
 
 
 def _segun(resultado: Resultado, no_existe: str = MENSAJE_NO_EXISTE) -> None:
@@ -28,6 +31,8 @@ def _segun(resultado: Resultado, no_existe: str = MENSAJE_NO_EXISTE) -> None:
         raise NoEncontrado(no_existe)
     if resultado == "sin_permiso":
         raise SinPermiso(MENSAJE_SIN_PERMISO)
+    if resultado == "conflicto":
+        raise Conflicto(MENSAJE_CONFLICTO)
 
 
 async def crear(repositorio: RepositorioEscrituraPlanes, tipo: Tipo, recibidos: Mapping[str, object]) -> str:
@@ -36,12 +41,19 @@ async def crear(repositorio: RepositorioEscrituraPlanes, tipo: Tipo, recibidos: 
 
 
 async def actualizar(
-    repositorio: RepositorioEscrituraPlanes, tipo: Tipo, registro_id: str, recibidos: Mapping[str, object]
+    repositorio: RepositorioEscrituraPlanes,
+    tipo: Tipo,
+    registro_id: str,
+    recibidos: Mapping[str, object],
+    version: datetime | None = None,
 ) -> str:
-    """``guardar(tipo, datos, id)`` (``index.ts:632-639``): solo cambian las columnas recibidas."""
+    """``guardar(tipo, datos, id, version)`` (``index.ts``, ``guardar``): solo cambian las columnas recibidas. Con
+    ``version`` (plan, hallazgo o acción), si otra persona cambió la fila después de abrir el formulario, no se guarda
+    y responde 409 con el texto de la 3.0 (``MENSAJE_CONFLICTO``), igual que el camino directo a Supabase."""
     if not recibidos:
         raise DatosRechazados(MENSAJE_NADA_QUE_GUARDAR)
-    _segun(await repositorio.actualizar(Cambio(tipo, valores_para_bd(tipo, recibidos)), registro_id))
+    cambio = Cambio(tipo, valores_para_bd(tipo, recibidos), version_para_bd(tipo, version))
+    _segun(await repositorio.actualizar(cambio, registro_id))
     return registro_id
 
 
