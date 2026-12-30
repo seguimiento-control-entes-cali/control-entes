@@ -92,7 +92,10 @@ prueba nueva.
 
 ## 5. Estado de GitHub
 
-Por completar al terminar las comprobaciones de la rama con las correcciones (ver el informe del validador al coordinador).
+- `a6b076d` (antes de la validación): 17 en verde y `paridad` en rojo (16 diferencias sin explicar, E-1).
+- `2b7f0b2` y `9884cc1` (con las correcciones): las 18 comprobaciones en verde. `paridad` de `9884cc1`: «1629 comparaciones; 667
+  iguales (respuesta y efecto); **0 diferencias sin explicar**» (trabajo 163463686157).
+- Este documento se completó en un commit posterior que solo cambia este archivo.
 
 ## 6. Observaciones (no bloquean; por decidir o por verificar)
 
