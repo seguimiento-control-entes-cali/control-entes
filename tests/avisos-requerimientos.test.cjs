@@ -535,6 +535,10 @@ const leer = f => fs.readFileSync(path.join(RAIZ, f), 'utf8');
     assert.deepStrictEqual(r.map(x => x.id), ['app1', 'vacio', 'atras', 'xl1', 'xl4']); ok(); // de la fecha límite más antigua a la más reciente
     assert.deepStrictEqual(r.map(x => x.origen), ['app', 'app', 'app', 'excel', 'excel']); ok();
     assert.ok(!r.some(x => ['viejo', 'nov', 'fut', 'priv', 'reab', 'xl2', 'xl3'].includes(x.id))); ok();
+    // Validación del PR #285: el BORRADO de un requerimiento que ya estaba cerrado (informado al cerrarse) no sale de nuevo
+    // aunque el histórico lo tenga respondido (solo cuenta el retiro de un ABIERTO por la carga del Excel, 16_carga_excel.sql:86)
+    assert.deepStrictEqual(R.elegirRespondidos({ hoy: HOY, desde: R.desdeRespondidos(HOY, ULT), actuales, historico, dependencias: deps,
+      auditoria: [{ ...borrado(20, fila('xl1', '2026-12-18'), '2026-12-29T17:40:00+00:00'), payload: { ...fila('xl1', '2026-12-18'), estado: 'cerrado' } }] }), []); ok();
     // Una sola vez: con el último envío después de todo, ya no sale nada
     assert.deepStrictEqual(R.elegirRespondidos({ hoy: HOY, desde: R.desdeRespondidos(HOY, '2026-12-29T18:00:00+00:00'), auditoria: aud, actuales, historico, dependencias: deps }), []); ok();
     // Sin último envío: entran desde el inicio de la ventana (también 'viejo')
