@@ -47,13 +47,16 @@ const TABLAS: [string, string][] = [
   ['pm_motivos', 'id'],
   // script 66: avisos de vencimiento de requerimientos ya enviados (entra a la copia con el mismo script 66)
   ['req_avisos', 'id'],
+  // script 71: solicitudes de «Conectar con ORFEO» (entra a la copia con el mismo script 71)
+  ['orfeo_solicitudes', 'id'],
   ['eventos_sistema', 'id'], ['audit_log', 'id'], ['pm_restauraciones', 'audit_id']
 ];
 /* Script que amplía respaldo_lote con cada tabla nueva de la copia (para el aviso si la función va antes que el script) */
 const SCRIPT_DE: Record<string, string> = {
   descargas: 'supabase/56_copia_incluye_descargas.sql',
   pm_motivos: 'supabase/60_motivo_cierre_y_eliminacion.sql',
-  req_avisos: 'supabase/66_avisos_requerimientos.sql'
+  req_avisos: 'supabase/66_avisos_requerimientos.sql',
+  orfeo_solicitudes: 'supabase/71_conectar_con_orfeo.sql'
 };
 const CONSERVAR = 14; // cuenta TODAS las copias del depósito (también las manuales); ver docs/RESPALDOS.md
 const LOTE = 1000;

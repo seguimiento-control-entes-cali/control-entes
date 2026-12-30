@@ -42,6 +42,7 @@ PRUEBAS.push('avisos-requerimientos-funcion.test.mjs'); // validación del PR #2
 PRUEBAS.push('avisos-requerimientos-66.test.mjs'); // script 66: configuración apagada, req_avisos sin duplicados, solo lectura para la app y en la auditoría (PGlite)
 PRUEBAS.push('avisos-solo-ci-68.test.mjs'); // script 68: el aviso de requerimientos va por ahora SOLO al enlace de Control Interno (columna en false), solo el Super administrador la cambia, sin cambiar datos (PGlite)
 PRUEBAS.push('copia-ci-vencidos-69.test.mjs'); // script 69: req_avisos acepta 'copia_ci_vencido' (la copia a Control Interno trae los vencidos una sola vez), sin cambiar datos ni encender las dependencias (PGlite)
+PRUEBAS.push('conectar-con-orfeo-71.test.mjs'); // script 71: «Conectar con ORFEO» (el Super administrador o Control Interno piden la revisión; sin duplicar; la toma y la termina solo el asistente sin usuario) y Control Interno también cierra con ORFEO (PGlite)
 PRUEBAS.push('avisos-resumen-72.test.mjs'); // script 72: config.avisos_req_ultimo_resumen (fecha del último resumen de cada 5 días a Control Interno), vacía al nacer, sin cambiar datos; la escribe la función o el Super administrador (PGlite)
 PRUEBAS.push('cerrar-con-orfeo-70.test.mjs'); // script 70: solo el Super administrador cierra uno o varios requerimientos abiertos con el radicado ORFEO de respuesta, sin PDF, con motivo, todo o nada; la carga del Excel no los reabre (PGlite)
 PRUEBAS.push('gestion-cuentas.test.mjs'); // función gestion-cuentas: cuentas que no nacieron por invitación se aseguran al activarlas (L-53)

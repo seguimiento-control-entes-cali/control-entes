@@ -96,10 +96,10 @@ def test_toda_ruta_con_sesion_declara_bearer_401_403_429_y_503() -> None:
         for estado in (401, 403, 429, 503):
             if str(estado) not in op["responses"]:
                 faltan.append(f"{metodo} {ruta}: sin {estado}")
-    # 96 operaciones (88 + 3 eliminaciones con motivo del 60 + la corrección del 62 + la reapertura del 63 + la vista
-    # previa del aviso de requerimientos del 66 + la revisión y el cierre con ORFEO del 70) menos /salud, /salud/lista y
-    # /api/v1/interruptor
-    assert revisadas == len(con_sesion) == 93
+    # 98 operaciones (88 + 3 eliminaciones con motivo del 60 + la corrección del 62 + la reapertura del 63 + la vista
+    # previa del aviso de requerimientos del 66 + la revisión y el cierre con ORFEO del 70 + pedir y leer la
+    # solicitud de «Conectar con ORFEO» del 71) menos /salud, /salud/lista y /api/v1/interruptor
+    assert revisadas == len(con_sesion) == 95
     assert faltan == []
 
 

@@ -269,6 +269,14 @@ class RepoFalso:
         self.llamadas.append(("cerrar_con_orfeo", (lineas, motivo)))
         return {"cerrados": len(lineas), "requerimientos": []}
 
+    async def solicitar_revision_orfeo(self) -> dict[str, object]:
+        self.llamadas.append(("solicitar_revision_orfeo", ()))
+        return {"id": 1, "estado": "pendiente", "nueva": True}
+
+    async def ultima_solicitud_orfeo(self) -> dict[str, object] | None:
+        self.llamadas.append(("ultima_solicitud_orfeo", ()))
+        return None
+
 
 @dataclass
 class SoportesFalsos:

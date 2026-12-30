@@ -60,6 +60,8 @@ RUTAS_ESPERADAS: dict[str, set[str]] = {
     "/api/v1/requerimientos/{requerimiento_id}/reapertura": {"post"},
     "/api/v1/requerimientos/cierre-orfeo/revision": {"post"},
     "/api/v1/requerimientos/cierre-orfeo": {"post"},
+    "/api/v1/requerimientos/orfeo/solicitudes": {"post"},
+    "/api/v1/requerimientos/orfeo/solicitudes/ultima": {"get"},
     "/api/v1/requerimientos/soportes/enlace": {"post"},
     # B-37 · sistema y cuentas
     "/api/v1/sistema/configuracion": {"get", "patch"},

@@ -41,6 +41,7 @@ import { Aviso, Icono } from '../../shared/ui';
 import { useNotificar } from '../notificaciones/Ventanas';
 import { vigenciaPorDefecto, vigenciasConActual } from '../../dominio/vigencias';
 import { TarjetaPlanesMando } from '../planes/ResumenPlanes';
+import { TarjetaConectarOrfeo } from './TarjetaConectarOrfeo';
 import { useDatos } from '../sesion/contexto';
 
 const nf = (n: number) => n.toLocaleString('es-CO');
@@ -419,6 +420,7 @@ export function PantallaMando({ perfil, demo = false }: { perfil: Perfil; demo?:
         </button>
       </div>
       <TarjetaPlanesMando />
+      <TarjetaConectarOrfeo perfil={perfil} />
       <div className="card brief" id="brief">
         <div className="brief-h">
           <Icono nombre="fa-chart-line" />

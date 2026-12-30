@@ -77,6 +77,7 @@ TOPES_ESPERADOS: Final[dict[tuple[str, str], int | str]] = {
     ("POST", "/api/v1/requerimientos/{requerimiento_id}/reapertura"): D,
     ("POST", "/api/v1/requerimientos/cierre-orfeo/revision"): D,
     ("POST", "/api/v1/requerimientos/cierre-orfeo"): D,
+    ("POST", "/api/v1/requerimientos/orfeo/solicitudes"): D,
     ("PATCH", "/api/v1/sistema/configuracion"): D,
     ("POST", "/api/v1/sistema/errores"): D,
     ("PATCH", "/api/v1/sistema/eventos/{evento_id}"): D,

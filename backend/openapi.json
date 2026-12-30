@@ -6764,6 +6764,242 @@
         "title": "SiaMarcado",
         "type": "object"
       },
+      "SolicitudOrfeoEntrada": {
+        "additionalProperties": false,
+        "description": "Cuerpo vacío de ``POST /orfeo/solicitudes``: la base toma quién pide de la sesión. Campos desconocidos → 422.",
+        "properties": {},
+        "title": "SolicitudOrfeoEntrada",
+        "type": "object"
+      },
+      "SolicitudOrfeoPedida": {
+        "description": "Respuesta de ``solicitar_revision_orfeo``: ``nueva`` es false si ya había una en cola o en curso.",
+        "properties": {
+          "cerrados": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cerrados"
+          },
+          "estado": {
+            "enum": [
+              "pendiente",
+              "en_curso",
+              "terminada",
+              "fallida"
+            ],
+            "title": "Estado",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "iniciada_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Iniciada At"
+          },
+          "nota": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nota"
+          },
+          "nueva": {
+            "title": "Nueva",
+            "type": "boolean"
+          },
+          "pedido_at": {
+            "title": "Pedido At",
+            "type": "string"
+          },
+          "pedido_por": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pedido Por"
+          },
+          "pedido_por_email": {
+            "title": "Pedido Por Email",
+            "type": "string"
+          },
+          "revisados": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revisados"
+          },
+          "rol": {
+            "title": "Rol",
+            "type": "string"
+          },
+          "terminada_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Terminada At"
+          }
+        },
+        "required": [
+          "id",
+          "pedido_por",
+          "pedido_por_email",
+          "rol",
+          "pedido_at",
+          "estado",
+          "iniciada_at",
+          "terminada_at",
+          "revisados",
+          "cerrados",
+          "nota",
+          "nueva"
+        ],
+        "title": "SolicitudOrfeoPedida",
+        "type": "object"
+      },
+      "SolicitudOrfeoRespuesta": {
+        "description": "Una fila de ``orfeo_solicitudes`` (script 71), con los mismos nombres que la base y la 3.0\n(``frontend/src/dominio/solicitud-orfeo.ts``).",
+        "properties": {
+          "cerrados": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cerrados"
+          },
+          "estado": {
+            "enum": [
+              "pendiente",
+              "en_curso",
+              "terminada",
+              "fallida"
+            ],
+            "title": "Estado",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "iniciada_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Iniciada At"
+          },
+          "nota": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nota"
+          },
+          "pedido_at": {
+            "title": "Pedido At",
+            "type": "string"
+          },
+          "pedido_por": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pedido Por"
+          },
+          "pedido_por_email": {
+            "title": "Pedido Por Email",
+            "type": "string"
+          },
+          "revisados": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revisados"
+          },
+          "rol": {
+            "title": "Rol",
+            "type": "string"
+          },
+          "terminada_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Terminada At"
+          }
+        },
+        "required": [
+          "id",
+          "pedido_por",
+          "pedido_por_email",
+          "rol",
+          "pedido_at",
+          "estado",
+          "iniciada_at",
+          "terminada_at",
+          "revisados",
+          "cerrados",
+          "nota"
+        ],
+        "title": "SolicitudOrfeoRespuesta",
+        "type": "object"
+      },
       "SoportePedido": {
         "additionalProperties": false,
         "properties": {
@@ -7081,6 +7317,25 @@
           "updated_at"
         ],
         "title": "TrasladoRespuesta",
+        "type": "object"
+      },
+      "UltimaSolicitudOrfeo": {
+        "properties": {
+          "solicitud": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SolicitudOrfeoRespuesta"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "solicitud"
+        ],
+        "title": "UltimaSolicitudOrfeo",
         "type": "object"
       },
       "VerificacionRespuesta": {
@@ -11693,7 +11948,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "Cierra con el radicado ORFEO de respuesta, sin PDF, con motivo (solo Super administrador; script 70)",
+        "summary": "Cierra con el radicado ORFEO de respuesta, sin PDF, con motivo (Super administrador y Control Interno)",
         "tags": [
           "requerimientos"
         ]
@@ -11747,7 +12002,99 @@
             "bearerAuth": []
           }
         ],
-        "summary": "Revisa una lista para «Cerrar con ORFEO», sin cambiar nada (solo Super administrador; script 70)",
+        "summary": "Revisa una lista para «Cerrar con ORFEO», sin cambiar nada (Super administrador y Control Interno; 71)",
+        "tags": [
+          "requerimientos"
+        ]
+      }
+    },
+    "/api/v1/requerimientos/orfeo/solicitudes": {
+      "post": {
+        "operationId": "solicitar_revision_orfeo_api_v1_requerimientos_orfeo_solicitudes_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SolicitudOrfeoEntrada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SolicitudOrfeoPedida"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "413": {
+            "$ref": "#/components/responses/DemasiadoGrande"
+          },
+          "422": {
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "«Conectar con ORFEO»: deja una solicitud de revisión en cola (Super administrador y Control Interno)",
+        "tags": [
+          "requerimientos"
+        ]
+      }
+    },
+    "/api/v1/requerimientos/orfeo/solicitudes/ultima": {
+      "get": {
+        "operationId": "ultima_solicitud_orfeo_api_v1_requerimientos_orfeo_solicitudes_ultima_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UltimaSolicitudOrfeo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Estado de la última solicitud de revisión de ORFEO (Super administrador y Control Interno; script 71)",
         "tags": [
           "requerimientos"
         ]

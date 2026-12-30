@@ -82,6 +82,11 @@
     },
     {
       "rls": true,
+      "tabla": "orfeo_solicitudes",
+      "rls_forzado": false
+    },
+    {
+      "rls": true,
       "tabla": "pm_acciones",
       "rls_forzado": false
     },
@@ -393,6 +398,21 @@
       "tabla": "notificaciones",
       "nombre": "notificaciones_pkey",
       "definicion": "CREATE UNIQUE INDEX notificaciones_pkey ON public.notificaciones USING btree (id)"
+    },
+    {
+      "tabla": "orfeo_solicitudes",
+      "nombre": "idx_orfeo_solicitudes_pedido",
+      "definicion": "CREATE INDEX idx_orfeo_solicitudes_pedido ON public.orfeo_solicitudes USING btree (pedido_at DESC)"
+    },
+    {
+      "tabla": "orfeo_solicitudes",
+      "nombre": "orfeo_solicitudes_pkey",
+      "definicion": "CREATE UNIQUE INDEX orfeo_solicitudes_pkey ON public.orfeo_solicitudes USING btree (id)"
+    },
+    {
+      "tabla": "orfeo_solicitudes",
+      "nombre": "orfeo_solicitudes_una_activa",
+      "definicion": "CREATE UNIQUE INDEX orfeo_solicitudes_una_activa ON public.orfeo_solicitudes USING btree ((true)) WHERE (estado = ANY (ARRAY['pendiente'::text, 'en_curso'::text]))"
     },
     {
       "tabla": "pm_acciones",
@@ -1759,6 +1779,83 @@
       "tabla": "notificaciones",
       "columna": "telefono",
       "defecto": "''::text"
+    },
+    {
+      "nula": true,
+      "tipo": "integer",
+      "tabla": "orfeo_solicitudes",
+      "columna": "cerrados",
+      "defecto": null
+    },
+    {
+      "nula": false,
+      "tipo": "text",
+      "tabla": "orfeo_solicitudes",
+      "columna": "estado",
+      "defecto": "'pendiente'::text"
+    },
+    {
+      "nula": false,
+      "tipo": "bigint",
+      "tabla": "orfeo_solicitudes",
+      "columna": "id",
+      "defecto": null
+    },
+    {
+      "nula": true,
+      "tipo": "timestamp with time zone",
+      "tabla": "orfeo_solicitudes",
+      "columna": "iniciada_at",
+      "defecto": null
+    },
+    {
+      "nula": true,
+      "tipo": "text",
+      "tabla": "orfeo_solicitudes",
+      "columna": "nota",
+      "defecto": null
+    },
+    {
+      "nula": false,
+      "tipo": "timestamp with time zone",
+      "tabla": "orfeo_solicitudes",
+      "columna": "pedido_at",
+      "defecto": "now()"
+    },
+    {
+      "nula": true,
+      "tipo": "uuid",
+      "tabla": "orfeo_solicitudes",
+      "columna": "pedido_por",
+      "defecto": null
+    },
+    {
+      "nula": false,
+      "tipo": "text",
+      "tabla": "orfeo_solicitudes",
+      "columna": "pedido_por_email",
+      "defecto": "''::text"
+    },
+    {
+      "nula": true,
+      "tipo": "integer",
+      "tabla": "orfeo_solicitudes",
+      "columna": "revisados",
+      "defecto": null
+    },
+    {
+      "nula": false,
+      "tipo": "text",
+      "tabla": "orfeo_solicitudes",
+      "columna": "rol",
+      "defecto": null
+    },
+    {
+      "nula": true,
+      "tipo": "timestamp with time zone",
+      "tabla": "orfeo_solicitudes",
+      "columna": "terminada_at",
+      "defecto": null
     },
     {
       "nula": false,
@@ -3401,7 +3498,7 @@
       "seguridad_definidor": true
     },
     {
-      "md5": "d02d815276630be18b51853fb1e959a0",
+      "md5": "5ac6aff81437d2fe685eac9bb3ba029d",
       "nombre": "cerrar_con_orfeo",
       "devuelve": "jsonb",
       "argumentos": "p_lineas jsonb, p_motivo text",
@@ -4013,7 +4110,7 @@
       "seguridad_definidor": false
     },
     {
-      "md5": "5b240ed2358a7970dd7bcb162e7ff183",
+      "md5": "9642587af9e5e90bef2b08f701621ed9",
       "nombre": "respaldo_lote",
       "devuelve": "text",
       "argumentos": "p_tabla text, p_orden text, p_desde integer, p_cantidad integer",
@@ -4023,7 +4120,7 @@
       "seguridad_definidor": true
     },
     {
-      "md5": "3b8f23df9e52ed91d9ffbdabdabfc337",
+      "md5": "f9de6d1fa132bc3c225d1849702ee1bd",
       "nombre": "revisar_cierre_orfeo",
       "devuelve": "jsonb",
       "argumentos": "p_lineas jsonb",
@@ -4039,6 +4136,36 @@
       "argumentos": "",
       "configuracion": [
         "search_path=public"
+      ],
+      "seguridad_definidor": true
+    },
+    {
+      "md5": "9dff7621b284351ae674998bd8fde7d4",
+      "nombre": "solicitar_revision_orfeo",
+      "devuelve": "jsonb",
+      "argumentos": "",
+      "configuracion": [
+        "search_path=\"\""
+      ],
+      "seguridad_definidor": true
+    },
+    {
+      "md5": "4c7dafc4531112359462cdd18f54e2ce",
+      "nombre": "terminar_solicitud_orfeo",
+      "devuelve": "jsonb",
+      "argumentos": "p_id bigint, p_revisados integer, p_cerrados integer, p_nota text, p_estado text",
+      "configuracion": [
+        "search_path=\"\""
+      ],
+      "seguridad_definidor": true
+    },
+    {
+      "md5": "87f76bf37601b81bdf39ceb45ca75cee",
+      "nombre": "tomar_solicitud_orfeo",
+      "devuelve": "jsonb",
+      "argumentos": "",
+      "configuracion": [
+        "search_path=\"\""
       ],
       "seguridad_definidor": true
     },
@@ -4425,6 +4552,17 @@
       "tabla": "notificaciones",
       "nombre": "notif_read",
       "usando": "((( SELECT current_rol() AS current_rol) = ANY (ARRAY['admin'::text, 'alcalde'::text, 'control_interno'::text])) OR ((( SELECT current_rol() AS current_rol) = ANY (ARRAY['secretario'::text, 'enlace'::text])) AND (organismo = ( SELECT current_dep_name() AS current_dep_name))))",
+      "permisiva": "PERMISSIVE",
+      "verificando": null
+    },
+    {
+      "orden": "SELECT",
+      "roles": [
+        "authenticated"
+      ],
+      "tabla": "orfeo_solicitudes",
+      "nombre": "orfeo_solicitudes_leer",
+      "usando": "(( SELECT current_rol() AS current_rol) = ANY (ARRAY['admin'::text, 'control_interno'::text]))",
       "permisiva": "PERMISSIVE",
       "verificando": null
     },
@@ -4881,6 +5019,11 @@
       "definicion": "CREATE TRIGGER trg_notif_ids BEFORE INSERT OR UPDATE ON public.notificaciones FOR EACH ROW EXECUTE FUNCTION dependencia_desde_organismo()"
     },
     {
+      "tabla": "orfeo_solicitudes",
+      "nombre": "trg_audit_orfeo_solicitudes",
+      "definicion": "CREATE TRIGGER trg_audit_orfeo_solicitudes AFTER INSERT OR DELETE OR UPDATE ON public.orfeo_solicitudes FOR EACH ROW EXECUTE FUNCTION audit_trigger()"
+    },
+    {
       "tabla": "pm_acciones",
       "nombre": "trg_audit_pm_acc",
       "definicion": "CREATE TRIGGER trg_audit_pm_acc AFTER INSERT OR DELETE OR UPDATE ON public.pm_acciones FOR EACH ROW EXECUTE FUNCTION audit_trigger()"
@@ -5301,6 +5444,31 @@
       "tabla": "notificaciones",
       "nombre": "notificaciones_pkey",
       "definicion": "PRIMARY KEY (id)"
+    },
+    {
+      "tabla": "orfeo_solicitudes",
+      "nombre": "orfeo_solicitudes_cifras_ok",
+      "definicion": "CHECK ((((revisados IS NULL) OR (revisados >= 0)) AND ((cerrados IS NULL) OR (cerrados >= 0)) AND ((revisados IS NULL) OR (cerrados IS NULL) OR (cerrados <= revisados))))"
+    },
+    {
+      "tabla": "orfeo_solicitudes",
+      "nombre": "orfeo_solicitudes_estado_ok",
+      "definicion": "CHECK ((estado = ANY (ARRAY['pendiente'::text, 'en_curso'::text, 'terminada'::text, 'fallida'::text])))"
+    },
+    {
+      "tabla": "orfeo_solicitudes",
+      "nombre": "orfeo_solicitudes_nota_ok",
+      "definicion": "CHECK (((nota IS NULL) OR (length(nota) <= 2000)))"
+    },
+    {
+      "tabla": "orfeo_solicitudes",
+      "nombre": "orfeo_solicitudes_pkey",
+      "definicion": "PRIMARY KEY (id)"
+    },
+    {
+      "tabla": "orfeo_solicitudes",
+      "nombre": "orfeo_solicitudes_rol_ok",
+      "definicion": "CHECK ((rol = ANY (ARRAY['admin'::text, 'control_interno'::text])))"
     },
     {
       "tabla": "pm_acciones",
@@ -5912,6 +6080,11 @@
     {
       "rol": "authenticated",
       "tabla": "notificaciones",
+      "permiso": "SELECT"
+    },
+    {
+      "rol": "authenticated",
+      "tabla": "orfeo_solicitudes",
       "permiso": "SELECT"
     },
     {
@@ -6569,6 +6742,26 @@
     {
       "rol": "authenticated",
       "funcion": "sembrar_desde_historico",
+      "argumentos": ""
+    },
+    {
+      "rol": "authenticated",
+      "funcion": "solicitar_revision_orfeo",
+      "argumentos": ""
+    },
+    {
+      "rol": "service_role",
+      "funcion": "solicitar_revision_orfeo",
+      "argumentos": ""
+    },
+    {
+      "rol": "service_role",
+      "funcion": "terminar_solicitud_orfeo",
+      "argumentos": "p_id bigint, p_revisados integer, p_cerrados integer, p_nota text, p_estado text"
+    },
+    {
+      "rol": "service_role",
+      "funcion": "tomar_solicitud_orfeo",
       "argumentos": ""
     },
     {

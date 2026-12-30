@@ -8,6 +8,7 @@ import type { Notificacion, PerfilActividad } from '../../dominio/actividad';
 import type { RevisionCruce, TemaManual } from '../../dominio/cruces';
 import type { CorreccionRequerimiento, Requerimiento } from '../../dominio/requerimientos';
 import type { CierreOrfeoHecho, LineaOrfeo, RevisionCierreOrfeo } from '../../dominio/cierre-orfeo';
+import type { SolicitudOrfeo, SolicitudOrfeoPedida } from '../../dominio/solicitud-orfeo';
 import type { ArchivoSoporte } from '../../dominio/huella-archivo';
 import type { AccionCuenta, Cuenta } from '../../dominio/cuentas';
 import type { DatosPlanes } from '../../dominio/planes';
@@ -291,6 +292,14 @@ export interface RepositorioRequerimientos {
    * Super administrador con su código, con motivo, todo o nada; la auditoría guarda el antes, el después y el motivo.
    */
   cerrarConOrfeo(lineas: readonly LineaOrfeo[], motivo: string): Promise<CierreOrfeoHecho>;
+  /**
+   * «Conectar con ORFEO» (solicitar_revision_orfeo, script 71): deja una solicitud de revisión para el asistente, que la
+   * atiende con la cuenta de ORFEO abierta en el equipo de la administradora. Solo el Super administrador (con su código)
+   * y Control Interno. Si ya hay una en cola o en curso, devuelve esa (nueva = false).
+   */
+  solicitarRevisionOrfeo(): Promise<SolicitudOrfeoPedida>;
+  /** La última solicitud de «Conectar con ORFEO» (orfeo_solicitudes, script 71), o null si nunca se pidió. */
+  ultimaSolicitudOrfeo(): Promise<SolicitudOrfeo | null>;
   /** Enlace temporal (5 minutos) para ver el PDF de soporte del depósito privado soportes. */
   urlSoporte(path: string): Promise<string>;
 }

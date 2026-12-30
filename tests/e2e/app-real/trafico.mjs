@@ -62,7 +62,8 @@ const POR_TABLA = {
   cruce_revision: 'cruces',
   archivo_documentos: 'planes',
   eventos_sistema: 'sistema',
-  historico_cargas: 'sistema'
+  historico_cargas: 'sistema',
+  orfeo_solicitudes: 'requerimientos' // tarjeta «Revisión en ORFEO» del Centro de mando (script 71)
 };
 const POR_FUNCION = {
   verificar_cadena_auditoria: 'auditoria',
@@ -74,6 +75,7 @@ const POR_FUNCION = {
   reabrir_requerimiento: 'requerimientos', // «Reabrir» del Super administrador (script 63)
   revisar_cierre_orfeo: 'requerimientos', // «Cerrar con ORFEO»: vista previa (script 70)
   cerrar_con_orfeo: 'requerimientos', // «Cerrar con ORFEO»: cierre sin PDF (script 70)
+  solicitar_revision_orfeo: 'requerimientos', // «Conectar con ORFEO»: deja la solicitud (script 71)
   registrar_descarga: 'planes',
   'gestion-cuentas': 'cuentas'
 };

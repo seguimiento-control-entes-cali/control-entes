@@ -82,6 +82,12 @@ _SQL_REABRIR: Final = "select public.reabrir_requerimiento($1, $2)"
 # Script 70: el resultado jsonb se pide como texto (asyncpg no tiene conversor de jsonb), como cargar_historico
 _SQL_REVISAR_ORFEO: Final = "select public.revisar_cierre_orfeo($1::jsonb)::text as resultado"
 _SQL_CERRAR_ORFEO: Final = "select public.cerrar_con_orfeo($1::jsonb, $2)::text as resultado"
+# Script 71: «Conectar con ORFEO». La última solicitud se lee con la política de la tabla (admin y control interno);
+# to_jsonb (en la lista blanca de core/sql_permitido.py) da los mismos textos de fecha que PostgREST.
+_SQL_SOLICITAR_ORFEO: Final = "select public.solicitar_revision_orfeo()::text as resultado"
+_SQL_ULTIMA_SOLICITUD_ORFEO: Final = (
+    "select to_jsonb(s)::text as resultado from public.orfeo_solicitudes s order by s.id desc limit 1"
+)
 
 
 def _fecha(valor: object) -> str | None:
@@ -235,6 +241,17 @@ class RepositorioRequerimientosBd:
             async with self._transacciones.abrir() as bd:
                 texto = await bd.fetchval(_SQL_CERRAR_ORFEO, json.dumps(lineas, ensure_ascii=False), motivo)
         return _objeto(texto)
+
+    async def solicitar_revision_orfeo(self) -> dict[str, object]:
+        with errores_de_requerimientos():
+            async with self._transacciones.abrir() as bd:
+                texto = await bd.fetchval(_SQL_SOLICITAR_ORFEO)
+        return _objeto(texto)
+
+    async def ultima_solicitud_orfeo(self) -> dict[str, object] | None:
+        async with self._transacciones.abrir(solo_lectura=True) as bd:
+            texto = await bd.fetchval(_SQL_ULTIMA_SOLICITUD_ORFEO)
+        return None if texto is None else _objeto(texto)
 
 
 def _objeto(texto: object) -> dict[str, object]:
