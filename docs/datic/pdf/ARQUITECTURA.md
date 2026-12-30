@@ -1,6 +1,6 @@
 # Arquitectura · Control de Entes
 
-Expediente técnico para DATIC · Estado al 28 de diciembre de 2026. Describe la aplicación tal como está en el repositorio.
+Expediente técnico para DATIC · Estado al 29 de diciembre de 2026. Describe la aplicación tal como está en el repositorio.
 
 ## 1. Vista general
 
@@ -72,7 +72,9 @@ flowchart TB
 Lectura del diagrama: las líneas continuas son lo que funciona hoy; la punteada, los grupos del backend que faltan por
 encender. Mientras un grupo está apagado, o si el servidor falla, la 3.0 va directo a Supabase. Las
 Edge Functions usan la llave de servicio desde variables de entorno (nunca en el código). La copia externa cifrada corre
-los lunes 7:00 a. m. y la consulta «mantener activo» a las 8:00 a. m. y 8:00 p. m. de Colombia.
+los lunes 7:00 a. m. y la consulta «mantener activo» a las 8:00 a. m. y 8:00 p. m. de Colombia. El aviso de vencimiento
+de requerimientos (función `avisos-requerimientos`, llamada por `pg_cron` de lunes a viernes a las 8:00 a. m.) sale por
+correo desde la cuenta institucional; hoy solo al enlace de Control Interno, con las dependencias apagadas.
 
 ## 2. Tecnologías y versiones exactas
 
@@ -136,7 +138,7 @@ Comprobaciones obligatorias para unir a `main`: `pruebas`, `frontend (America/Bo
 control-entes/
 ├── frontend/            interfaz 3.0 (React + TypeScript)
 ├── backend/             backend FastAPI (conectado a la 3.0 por grupos)
-├── supabase/            61 scripts 01-64, instalador 00, consultas, Edge Functions, huella del esquema
+├── supabase/            66 scripts 01-69, instalador 00, consultas, Edge Functions, huella del esquema
 ├── scripts/             construcción, publicación, instalador, copias y restauración
 ├── tests/               pruebas de la base (PGlite) y de las reglas
 ├── vendor/              librerías, íconos y fuentes servidos sin internet

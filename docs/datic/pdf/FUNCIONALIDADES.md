@@ -1,6 +1,6 @@
 # Funcionalidades · Control de Entes
 
-Expediente técnico para DATIC · Estado al 16 de diciembre de 2026. Describe cada módulo de la aplicación 3.0: para qué sirve,
+Expediente técnico para DATIC · Estado al 29 de diciembre de 2026. Describe cada módulo de la aplicación 3.0: para qué sirve,
 qué hace cada rol en él y su flujo de uso, más lo que hace el servidor sin intervención de nadie.
 
 **Regla de lectura.** La pantalla **solo decide qué se muestra**; quien permite o niega de verdad es la base de datos
@@ -51,11 +51,14 @@ controla que se responda a tiempo y deja la respuesta (radicado ORFEO y PDF) gua
 | Registrar              | Ventana «Nuevo requerimiento»; propone la fecha límite a 10 días hábiles                                 | admin y enlace (de su dependencia)          |
 | Proyectar respuesta    | Descarga el borrador del oficio en la **plantilla Word de la dependencia**, con lo pendiente resaltado   | admin, secretario y enlace                  |
 | Cerrar con ORFEO       | Radicado de salida (10 a 20 dígitos), fecha y **PDF obligatorio** con huella SHA-256                     | admin (cualquiera); dependencia (los suyos) |
+| Corregir               | Arregla un requerimiento mal registrado en la app (radicado, ente, dependencia, asunto y fechas), con motivo obligatorio; no toca el cierre | Solo admin                                  |
+| Reabrir                | Reabre un requerimiento cerrado por error, con motivo obligatorio                                        | Solo admin                                  |
 | Semáforo               | Verde si está cerrado; rojo con 5 días o menos (umbral configurable) o vencido; amarillo en otro caso    | Automático                                  |
 | Alertas y escalamiento | Lista de críticos y vencidos; registra el escalamiento y abre WhatsApp o el correo con el mensaje armado | Supervisión y enlace (lo suyo)              |
 | Tablero y reportes     | Cumplimiento por vigencia; consolidado para imprimir o exportar                                          | Tablero: todos · Reportes: supervisión      |
 
-Nadie borra un requerimiento: no existe esa operación.
+Nadie borra un requerimiento: no existe esa operación. La corrección y la reapertura quedan en el propio requerimiento y en
+la auditoría, con el antes y el después.
 
 ### 3.2 Centro de mando, expediente, informe y notificaciones
 
@@ -115,7 +118,8 @@ eliminado con todo lo que se eliminó junto, e indicadores de cumplimiento calcu
 - **Auditoría** (supervisión): bitácora inmutable encadenada con SHA-256 y botón «Verificar integridad».
 - **Cuentas y roles** (solo admin con código de dos pasos): invitar, preparar, activar, cambiar titular, reenviar enlace,
   clave temporal entregada en persona y desactivar; todo pasa por la función `gestion-cuentas`.
-- **Configuración** (solo admin): semáforo, correos automáticos, carga del Excel, **copias de seguridad** (crear, listar,
+- **Configuración** (solo admin): semáforo, correos automáticos (entre ellos el aviso de vencimiento de requerimientos: encenderlo,
+  correo de copia a Control Interno, «Enviar también a las dependencias» y vista previa de lo que saldría hoy), carga del Excel, **copias de seguridad** (crear, listar,
   descargar y verificar archivos), salud del sistema y firmante por defecto de los planes.
 - **Ingreso y Mi cuenta** (todos): correo institucional, contraseña (10 caracteres con letras y números) y código de la app
   autenticadora; recuperar y cambiar contraseña.
@@ -213,6 +217,7 @@ sequenceDiagram
 | `respaldo`        | Copia de todas las tablas en `.json.gz`; conserva las **14** más recientes   | Activa; copia diaria verificada |
 | `gestion-cuentas` | Crear, invitar, cambiar correo, clave temporal, activar y desactivar cuentas | En uso                          |
 | `resumen-semanal` | Correo semanal a cada secretario con vencidos y por vencer                   | Desactivado                     |
+| `avisos-requerimientos` | Aviso de vencimiento de requerimientos por correo institucional: a la dependencia (con copia a los Super administradores) y, aparte, una copia al enlace de Control Interno con lo que vence en 2 días hábiles y los vencidos sin respuesta del mes. Cada aviso sale una sola vez (`req_avisos`) | Activa solo la copia a Control Interno; dependencias apagadas |
 
 ### 6.2 Tareas programadas
 
@@ -220,5 +225,6 @@ sequenceDiagram
 | --------------------- | -------------------- | --------------------------- | -------------------------------------------------------- |
 | Copia diaria          | `pg_cron` en la base | Todos los días, 11:00 p. m. | Llama a la función `respaldo` con la clave de la bóveda  |
 | Resumen semanal       | `pg_cron`            | Lunes 7:00 a. m.            | Desactivada                                              |
+| Aviso de vencimiento de requerimientos | `pg_cron` | Lunes a viernes, 8:00 a. m. (días hábiles) | Llama a `avisos-requerimientos` con la clave de la bóveda |
 | Mantener activo       | GitHub Actions       | 8:00 a. m. y 8:00 p. m.     | Consulta de solo lectura que mantiene el proyecto activo |
 | Copia externa cifrada | GitHub Actions       | Lunes 7:00 a. m.            | Copia de datos y archivos cifrada con AES-256, 90 días   |
