@@ -93,7 +93,7 @@ def test_la_paridad_se_genero_con_el_adaptador_y_la_version_que_usa_hoy_la_3_0()
     paquete = json.loads((RAIZ_REPOSITORIO / "frontend" / "package.json").read_text(encoding="utf-8"))
     assert paquete["dependencies"]["@supabase/supabase-js"] == PARIDAD["supabase_js"] == "2.118.0"
     assert PARIDAD["functions_js"] == "2.118.0"
-    assert len(PARIDAD["casos"]) == 16
+    assert len(PARIDAD["casos"]) == 17
 
 
 def _llamar_backend(nombre_caso: str, funciones: FuncionesSupabase) -> Any:
@@ -109,6 +109,7 @@ def _llamar_backend(nombre_caso: str, funciones: FuncionesSupabase) -> Any:
         "avisos_vista_previa": sistema.vista_previa_avisos,
         "avisos_requerimientos_vista_previa": sistema.vista_previa_avisos_requerimientos,
         "avisos_requerimientos_vista_previa_68": sistema.vista_previa_avisos_requerimientos,
+        "avisos_requerimientos_vista_previa_72": sistema.vista_previa_avisos_requerimientos,
         "respaldo_ok": sistema.crear_respaldo,
         "respaldo_sin_aal2": sistema.crear_respaldo,
         "cuentas_invitar": lambda: cuentas.gestionar(
@@ -253,6 +254,7 @@ def test_el_backend_da_el_mismo_resultado_que_la_3_0(caso: dict[str, Any]) -> No
         "avisos_vista_previa",
         "avisos_requerimientos_vista_previa",
         "avisos_requerimientos_vista_previa_68",
+        "avisos_requerimientos_vista_previa_72",
     ):
         # la 3.0 pasa el objeto entero; el backend solo el contrato
         contrato = {k: v for k, v in esperado["ok"].items() if k not in ("ok", "vista_previa")}

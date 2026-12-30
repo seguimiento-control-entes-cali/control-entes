@@ -390,17 +390,19 @@ async def vista_previa_avisos_requerimientos(
         respuesta.a_dependencias = v.a_dependencias
     if v.columna_68 is not None:
         respuesta.columna_68 = v.columna_68
-    # Scripts 69 y 72: igual, solo los que la función dio
-    for campo in (
-        "copia_ci_vencidos",
-        "copia_ci_respondidos",
-        "dia_resumen",
-        "proximo_resumen",
-        "ultimo_resumen",
-        "columna_72",
-    ):
-        if getattr(v, campo) is not None:
-            setattr(respuesta, campo, getattr(v, campo))
+    # Scripts 69 y 72: igual, solo los que la función dio (campo por campo: el candado de SQL no admite getattr)
+    if v.copia_ci_vencidos is not None:
+        respuesta.copia_ci_vencidos = v.copia_ci_vencidos
+    if v.copia_ci_respondidos is not None:
+        respuesta.copia_ci_respondidos = v.copia_ci_respondidos
+    if v.dia_resumen is not None:
+        respuesta.dia_resumen = v.dia_resumen
+    if v.proximo_resumen is not None:
+        respuesta.proximo_resumen = v.proximo_resumen
+    if v.ultimo_resumen is not None:
+        respuesta.ultimo_resumen = v.ultimo_resumen
+    if v.columna_72 is not None:
+        respuesta.columna_72 = v.columna_72
     return respuesta
 
 

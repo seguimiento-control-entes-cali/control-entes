@@ -794,6 +794,17 @@ S.tablas.requerimientos = [];
   const r = await llamar();
   eq([S.correos.length, r.cuerpo.dia_resumen, r.cuerpo.resumen_enviado, S.tablas.config[0].avisos_req_ultimo_resumen], [0, true, false, null], 'resumen vacío: no sale ni se anota');
 }
+// 34b. Día de resumen sin vencidos ni respondidos pero con uno que vence en 2 hábiles: sale la copia de siempre y el resumen
+//      NO cuenta como enviado (se intenta el siguiente día hábil)
+AHORA = '2026-12-30T13:00:00Z';
+reiniciar({ aDependencias: false });
+S.tablas.requerimientos = [rq('04', '2027-01-04')];
+{
+  const r = await llamar();
+  eq([S.correos.length, S.correos[0].subject, r.cuerpo.dia_resumen, r.cuerpo.resumen_enviado, S.tablas.config[0].avisos_req_ultimo_resumen],
+    [1, 'Copia: requerimientos que vencen en 2 dias habiles', true, false, null], 'día de resumen solo con 2 hábiles: sale la copia, el resumen no se anota');
+  eq(S.tablas.notificaciones.map(x => x.plantilla), ['Copia a Control Interno: vencen en 2 días hábiles'], 'día de resumen solo con 2 hábiles: notificación de 2 hábiles');
+}
 AHORA = '2026-11-04T12:05:00Z';
 
 // 35. ASUNTOS SOLO ASCII: todos los asuntos enviados en todos los casos (incidente del 30-dic-2026 con denomailer 1.6.0)
