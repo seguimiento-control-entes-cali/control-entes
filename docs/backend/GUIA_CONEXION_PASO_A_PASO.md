@@ -346,7 +346,7 @@ el arranque. Detalle: `B53_MONITOR_Y_APAGADO.md` §6.1. Si el ensayo falla, se s
 |---|---|---|---|
 | 7 · Lectura | 1 | `lectura:solo_lectura` | Directorio, Histórico, Auditoría, Actividad y Cruces |
 | 8 · Requerimientos | 2 | `lectura:completo,requerimientos:completo` | Un contacto que de verdad haya que corregir; abrir la lista; el primer cierre real con PDF queda una vez y el PDF abre |
-| 9 · Planes | 3 | `lectura:completo,requerimientos:completo,planes:completo` | Abrir un plan; el primer avance real queda una vez; un documento descarga |
+| 9 · Planes | 3 | `lectura:completo,requerimientos:completo,planes:completo` | Antes, *Manual Deploy* y publicación con la versión al guardar ([LISTO_GRUPO_PLANES.md](LISTO_GRUPO_PLANES.md) §4). Abrir un plan; el primer avance real queda una vez; un documento descarga |
 | 10 · Sistema y cuentas | 4 | `lectura:completo,requerimientos:completo,planes:completo,sistema_cuentas:completo` | Abrir Configuración y Gestión de cuentas |
 
 - **Por qué el día 1 es `solo_lectura`.** Es la primera vez que una sesión real pasa por el servidor: ese día solo lee, y lo que se guarda

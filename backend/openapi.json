@@ -4787,6 +4787,18 @@
         "additionalProperties": false,
         "description": "``VentanaPlan`` al crear (``frontend/src/features/planes/Formularios.tsx:122-181``).",
         "properties": {
+          "cierre_motivo": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cierre Motivo"
+          },
           "contraloria": {
             "maxLength": 50000,
             "title": "Contraloria",
@@ -8799,6 +8811,25 @@
               "title": "Accion Id",
               "type": "string"
             }
+          },
+          {
+            "description": "`updated_at` del registro cuando se abrió el formulario (ISO 8601 con zona). Si ya no coincide, no se guarda y responde 409",
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`updated_at` del registro cuando se abrió el formulario (ISO 8601 con zona). Si ya no coincide, no se guarda y responde 409",
+              "title": "Version"
+            }
           }
         ],
         "requestBody": {
@@ -9658,6 +9689,25 @@
               "format": "uuid",
               "title": "Hallazgo Id",
               "type": "string"
+            }
+          },
+          {
+            "description": "`updated_at` del registro cuando se abrió el formulario (ISO 8601 con zona). Si ya no coincide, no se guarda y responde 409",
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`updated_at` del registro cuando se abrió el formulario (ISO 8601 con zona). Si ya no coincide, no se guarda y responde 409",
+              "title": "Version"
             }
           }
         ],
@@ -10736,6 +10786,25 @@
               "format": "uuid",
               "title": "Plan Id",
               "type": "string"
+            }
+          },
+          {
+            "description": "`updated_at` del registro cuando se abrió el formulario (ISO 8601 con zona). Si ya no coincide, no se guarda y responde 409",
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`updated_at` del registro cuando se abrió el formulario (ISO 8601 con zona). Si ya no coincide, no se guarda y responde 409",
+              "title": "Version"
             }
           }
         ],
