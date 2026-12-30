@@ -11328,7 +11328,10 @@ select
 --         Las dos: security definer, search_path vacío, grant execute a authenticated (regla del 55). Exigen Super
 --         administrador ACTIVO y con su código de verificación (current_rol() = 'admin', script 27). El motivo, de 10 a
 --         1000 caracteres, se recorta quitando todo espacio en blanco de los lados (la misma lista del 65). Hasta 500
---         líneas por llamada.
+--         líneas por llamada. TAMBIÉN se pueden ejecutar SIN usuario (SQL Editor o conector de Supabase, como postgres o
+--         service_role), igual que el 57: sin revisar el rol, pero con el mismo motivo obligatorio; la auditoría queda
+--         como «sistema», cierre_orfeo_por vacío, cierre_orfeo_por_email = 'sistema' y un evento 'script-70' en
+--         eventos_sistema con cuántos y cuáles cerró. Por la API sin usuario (authenticated o anon) se rechazan.
 --     C · Columnas NUEVAS en requerimientos, nulas (los requerimientos de hoy no cambian): cierre_orfeo_motivo,
 --         cierre_orfeo_por, cierre_orfeo_por_email y cierre_orfeo_at. Las llena la base al cerrar así. La auditoría
 --         encadenada (audit_trigger del 41) guarda en el MISMO registro el antes y el después de cada dato que cambia
@@ -11350,7 +11353,7 @@ select
 -- con trg_audit_req activo y req_cierre_guard (la del 39, con la marca req.interno) con su disparador activo; que, si ya
 -- existen, las columnas sean de este script y el disparador trg_req_z70_cierre_orfeo llame a la guarda de este script. Si
 -- algo no coincide, se detiene sin cambiar nada (una sola transacción). Se puede repetir. No cambia datos.
--- Requiere: 01 a 39 (va bien con o sin 24, 37, 62 y 63). Sin las palabras que el conector de Supabase rechaza.
+-- Requiere: 01 a 39, con el 17 (va bien con o sin 24, 37, 62 y 63). Sin las palabras que el conector de Supabase rechaza.
 -- Lectura previa: supabase/consultas/lectura_previa_70.sql. Reversa: supabase/consultas/deshacer_70.sql.
 -- NO ejecutar en producción sin pasar antes por control-entes-prueba.
 -- =====================================================================
@@ -11361,6 +11364,9 @@ begin
   if to_regclass('public.requerimientos') is null or to_regclass('public.audit_log') is null
      or to_regclass('public.entes') is null or to_regclass('public.dependencias') is null then
     raise exception 'Faltan las tablas del script 01. No se cambió nada.';
+  end if;
+  if to_regclass('public.eventos_sistema') is null then
+    raise exception 'Falta la tabla eventos_sistema del script 17. No se cambió nada.';
   end if;
   if to_regprocedure('public.current_rol()') is null or to_regprocedure('public.hoy_colombia()') is null
      or to_regprocedure('public.audit_trigger()') is null or to_regprocedure('public.req_cierre_guard()') is null then
@@ -11460,10 +11466,13 @@ declare
   v_ente     text;
   v_dep      text;
 begin
+  -- Sin usuario (SQL Editor o conector, como postgres o service_role; script 57): se permite. Con el rol de la API
+  -- (authenticated o anon) y sin usuario, no.
   if auth.uid() is null then
-    raise exception 'Sin sesión';
-  end if;
-  if public.current_rol() is distinct from 'admin' then
+    if coalesce(current_setting('role', true), 'none') in ('authenticated', 'anon') then
+      raise exception 'Sin sesión';
+    end if;
+  elsif public.current_rol() is distinct from 'admin' then
     raise exception 'Solo el Super administrador cierra requerimientos con el radicado ORFEO (con su código de verificación).';
   end if;
   if p_lineas is null or pg_catalog.jsonb_typeof(p_lineas) <> 'array' or pg_catalog.jsonb_array_length(p_lineas) = 0 then
@@ -11609,10 +11618,13 @@ declare
   v_n      int := 0;
   v_out    jsonb := '[]'::jsonb;
 begin
+  -- Sin usuario: como en revisar_cierre_orfeo (SQL Editor o conector sí; la API sin usuario no). La auditoría lo anota
+  -- como «sistema» (audit_trigger, 41) y queda un evento 'script-70' en eventos_sistema con lo que se cerró.
   if v_uid is null then
-    raise exception 'Sin sesión';
-  end if;
-  if public.current_rol() is distinct from 'admin' then
+    if coalesce(current_setting('role', true), 'none') in ('authenticated', 'anon') then
+      raise exception 'Sin sesión';
+    end if;
+  elsif public.current_rol() is distinct from 'admin' then
     raise exception 'Solo el Super administrador cierra requerimientos con el radicado ORFEO (con su código de verificación).';
   end if;
   if length(v_motivo) < 10 then
@@ -11628,7 +11640,7 @@ begin
         coalesce(nullif(l ->> 'entrada', ''), l ->> 'radicado', 'sin ORFEO'), pg_catalog.rtrim(l ->> 'detalle', '.');
     end if;
   end loop;
-  v_email := coalesce((select u.email from auth.users u where u.id = v_uid), '');
+  v_email := case when v_uid is null then 'sistema' else coalesce((select u.email from auth.users u where u.id = v_uid), '') end;
 
   perform set_config('req.interno', '1', true);
   perform set_config('req.cerrar_orfeo', '1', true);
@@ -11656,6 +11668,11 @@ begin
   end loop;
   perform set_config('req.interno', '', true);
   perform set_config('req.cerrar_orfeo', '', true);
+  if v_uid is null then
+    insert into public.eventos_sistema (origen, nivel, mensaje, detalle, usuario)
+    values ('script-70', 'info', 'Cerrados ' || v_n || ' requerimiento(s) con el radicado ORFEO de respuesta, sin PDF',
+            pg_catalog.jsonb_build_object('cerrados', v_n, 'motivo', v_motivo, 'requerimientos', v_out), 'sistema');
+  end if;
   return pg_catalog.jsonb_build_object('cerrados', v_n, 'requerimientos', v_out);
 end $$;
 revoke all on function public.cerrar_con_orfeo(jsonb, text) from public, anon, authenticated, service_role;

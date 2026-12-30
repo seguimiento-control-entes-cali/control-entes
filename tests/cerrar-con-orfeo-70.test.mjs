@@ -117,9 +117,11 @@ async function flujo(d, pasos) {
     for (const [quien, sql, params = []] of pasos) {
       await d.exec('savepoint paso');
       try {
-        if (quien === 'sql' || quien === 'anonimo') {
+        if (quien === 'sql' || quien === 'anonimo' || quien === 'apiSinUsuario' || quien === 'servicio') {
           await d.exec(`reset role; select set_config('request.jwt.claim.sub', '', true), set_config('request.jwt.claims', '', true)`);
           if (quien === 'anonimo') await d.exec('set local role anon');
+          if (quien === 'apiSinUsuario') await d.exec('set local role authenticated');
+          if (quien === 'servicio') await d.exec('set local role service_role');
         } else {
           await d.query(`select set_config('request.jwt.claim.sub', $1, true)`, [U[quien][0]]);
           await d.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify({ aal: U[quien][3] })]);
@@ -373,6 +375,47 @@ for (const completa of [false, true]) {
   eq(res(r[4]), 1, `${nombre}: el Super administrador sigue cambiando lo que no es del cierre (escalado), como antes`);
   eq(res(r[5]), 1, `${nombre}: sin usuario (SQL Editor) se cambia como antes`);
   contiene(res(r[6]), 'PDF del soporte no es válido', `${nombre}: el cierre con PDF sigue con sus reglas del 47 (PDF ya usado)`);
+
+  // 8b. SIN usuario (SQL Editor o conector, como postgres; o service_role), como el 57: cierra sin revisar el rol, con el
+  // mismo motivo obligatorio; la auditoría queda como «sistema» y hay un evento 'script-70'. Por la API sin usuario, no.
+  r = await F([
+    REVISAR('apiSinUsuario', UNA),
+    CERRAR('apiSinUsuario', UNA),
+    CERRAR('sql', UNA, ''),
+    CERRAR('sql', UNA, '   corto   '),
+    CERRAR('sql', [...UNA, LISTA[2]]),
+    LEER(`select count(*)::int as v from public.eventos_sistema where origen = 'script-70'`),
+    REVISAR('sql', LISTA),
+    CERRAR('sql', [LISTA[0], LISTA[14]]),
+    ESTADO_ENT(1),
+    LEER(`select concat_ws('|', cierre_orfeo_motivo, coalesce(cierre_orfeo_por::text, 'nulo'), cierre_orfeo_por_email,
+                 cierre_orfeo_at is not null) as v from public.requerimientos where id = '${RM}'`),
+    LEER(`select string_agg(usuario, ',' order by id) as v from public.audit_log where tabla = 'requerimientos'
+             and accion = 'UPDATE' and cambios ? 'cierre_orfeo_motivo'`),
+    LEER(`select concat_ws('|', count(*), max(nivel), max(usuario), max((detalle ->> 'cerrados')::int),
+                 max(detalle ->> 'motivo')) as v from public.eventos_sistema where origen = 'script-70'`),
+    LEER(`select (select count(*) from (select id, prev_hash, lag(hash) over (order by id) as ant from public.audit_log) x
+                   where x.ant is not null and x.prev_hash <> x.ant)::int as v`),
+    CERRAR('servicio', [LISTA[1]]),
+    ESTADO_ENT(2),
+    CERRAR('apiSinUsuario', UNA, '')
+  ]);
+  contiene(res(r[0]), 'Sin sesión', `${nombre}: por la API sin usuario (authenticated) no se revisa`);
+  contiene(res(r[1]), 'Sin sesión', `${nombre}: por la API sin usuario (authenticated) no se cierra`);
+  contiene(res(r[2]), 'Escriba el motivo del cierre con ORFEO', `${nombre}: sin usuario el motivo también es obligatorio`);
+  contiene(res(r[3]), 'mínimo 10 caracteres', `${nombre}: sin usuario, motivo corto rechazado`);
+  contiene(res(r[4]), 'No se cerró ninguno', `${nombre}: sin usuario también es todo o nada`);
+  eq(res(r[5]), 0, `${nombre}: lo rechazado no deja evento`);
+  eq(res(r[6])?.validas, 4, `${nombre}: sin usuario la revisión da lo mismo que con la Super administradora`);
+  eq(res(r[7])?.cerrados, 2, `${nombre}: sin usuario (SQL Editor) cierra`);
+  eq(res(r[8]), `cerrado|${SAL(1)}|2024-04-10|-|-`, `${nombre}: con su radicado y sin PDF`);
+  eq(res(r[9]), `${MOTIVO}|nulo|sistema|true`.replace('|true', '|t'), `${nombre}: quién = «sistema», con el motivo y la hora`);
+  eq(res(r[10]), 'sistema,sistema', `${nombre}: la auditoría lo anota como «sistema»`);
+  eq(res(r[11]), `1|info|sistema|2|${MOTIVO}`, `${nombre}: queda un evento 'script-70' con cuántos cerró y el motivo`);
+  eq(res(r[12]), 0, `${nombre}: la cadena de auditoría sigue íntegra`);
+  eq(res(r[13])?.cerrados, 1, `${nombre}: service_role (sin usuario) también puede`);
+  contiene(res(r[14]), `cerrado|${SAL(2)}|`, `${nombre}: y quedó cerrado`);
+  contiene(res(r[15]), 'Sin sesión', `${nombre}: por la API sin usuario se rechaza antes de mirar el motivo`);
 
   // 9. Reversa
   const vd = (await d.exec(DESHACER)).at(-1).rows[0];
