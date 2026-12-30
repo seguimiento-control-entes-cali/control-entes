@@ -73,6 +73,7 @@ import {
   type LineaRevisada,
   type RevisionCierreOrfeo
 } from '../../dominio/cierre-orfeo';
+import type { SolicitudOrfeo, SolicitudOrfeoPedida } from '../../dominio/solicitud-orfeo';
 import {
   completarHistorico,
   desdeBaseDeDatos,
@@ -180,15 +181,24 @@ export function datosDemo(): Datos {
   const reqs: Requerimiento[] = semillaRequerimientos(fechaColombia(new Date()));
   // «Cerrar con ORFEO» (script 70) en la demostración: se busca por id o por el radicado (la semilla no trae el ORFEO
   // de entrada del Excel); mismas revisiones que revisar_cierre_orfeo en la base, en el mismo orden.
-  const exigirAdminOrfeo = () => {
+  // Script 71: también Control Interno (el Super administrador, con su código de verificación)
+  const esAdminOControlInterno = () => {
     const p = actual?.perfil;
-    if (!p || p.rol !== 'admin' || actual?.sesion.nivel !== 'aal2')
+    if (!p) return null;
+    if (p.rol === 'control_interno' || (p.rol === 'admin' && actual?.sesion.nivel === 'aal2')) return p;
+    return null;
+  };
+  const exigirAdminOrfeo = () => {
+    const p = esAdminOControlInterno();
+    if (!p)
       throw new ErrorDatos(
         'otro',
-        'Solo el Super administrador cierra requerimientos con el radicado ORFEO (con su código de verificación).'
+        'Solo el Super administrador (con su código de verificación) y Control Interno cierran requerimientos con el radicado ORFEO.'
       );
     return p;
   };
+  // «Conectar con ORFEO» (script 71) en la demostración: la solicitud queda «En cola» (aquí no hay asistente que la tome)
+  const solicitudesOrfeo: SolicitudOrfeo[] = [];
   const revisarOrfeoDemo = (lineas: readonly LineaOrfeo[]): RevisionCierreOrfeo => {
     exigirAdminOrfeo();
     if (lineas.length === 0)
@@ -1794,6 +1804,37 @@ export function datosDemo(): Datos {
       },
       async revisarCierreOrfeo(lineas) {
         return revisarOrfeoDemo(lineas);
+      },
+      async solicitarRevisionOrfeo(): Promise<SolicitudOrfeoPedida> {
+        const p = esAdminOControlInterno();
+        if (!p)
+          throw new ErrorDatos(
+            'otro',
+            'Solo el Super administrador (con su código de verificación) y Control Interno piden la revisión de ORFEO.'
+          );
+        const activa = solicitudesOrfeo.find(x => x.estado === 'pendiente' || x.estado === 'en_curso');
+        if (activa) return { ...activa, nueva: false };
+        const nueva: SolicitudOrfeo = {
+          id: solicitudesOrfeo.length + 1,
+          pedido_por: p.id,
+          pedido_por_email: p.correo,
+          rol: p.rol,
+          pedido_at: new Date().toISOString(),
+          estado: 'pendiente',
+          iniciada_at: null,
+          terminada_at: null,
+          revisados: null,
+          cerrados: null,
+          nota: null
+        };
+        solicitudesOrfeo.push(nueva);
+        auditar('orfeo_solicitudes', 'INSERT', String(nueva.id), { ...nueva }, p.correo);
+        return { ...nueva, nueva: true };
+      },
+      async ultimaSolicitudOrfeo() {
+        if (!esAdminOControlInterno()) return null; // la base no le muestra filas a otro rol (RLS)
+        const u = solicitudesOrfeo[solicitudesOrfeo.length - 1];
+        return u ? { ...u } : null;
       },
       async cerrarConOrfeo(lineas, motivoPedido) {
         // Mismas reglas y orden que cerrar_con_orfeo en la base (supabase/70_cerrar_con_radicado_orfeo.sql)

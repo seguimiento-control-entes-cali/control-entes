@@ -5,6 +5,7 @@
 // combinar.ts, que vuelve a Supabase directo.
 import { ErrorDatos, type Datos, type ResultadoCargaExcel } from '../contratos';
 import type { CierreOrfeoHecho, RevisionCierreOrfeo } from '../../dominio/cierre-orfeo';
+import type { SolicitudOrfeo, SolicitudOrfeoPedida } from '../../dominio/solicitud-orfeo';
 import type { Requerimiento } from '../../dominio/requerimientos';
 import { celularOculto, type Organismo, type Responsable } from '../../dominio/directorio';
 import type { HistoricoAlDia } from '../../dominio/historico';
@@ -40,7 +41,7 @@ export const ESCRITURAS: Readonly<Record<ModuloConectable, readonly string[]>> =
   historico: ['cargarVigencias'],
   actividad: ['registrarNotificacion', 'registrarInforme'],
   cruces: ['guardarTema', 'guardarRevision'],
-  requerimientos: ['crear', 'cerrar', 'escalar', 'corregir', 'reabrir', 'cerrarConOrfeo'],
+  requerimientos: ['crear', 'cerrar', 'escalar', 'corregir', 'reabrir', 'cerrarConOrfeo', 'solicitarRevisionOrfeo'],
   planes: [
     'guardar',
     'eliminar',
@@ -277,6 +278,14 @@ export function datosApi(c: ClienteApi): DatosApi {
         }),
       cerrarConOrfeo: (lineas, motivo) =>
         c.pedir<CierreOrfeoHecho>('POST', '/requerimientos/cierre-orfeo', { json: { lineas, motivo } }),
+      // «Conectar con ORFEO» (script 71)
+      solicitarRevisionOrfeo: () =>
+        c.pedir<SolicitudOrfeoPedida>('POST', '/requerimientos/orfeo/solicitudes', { json: {} }),
+      async ultimaSolicitudOrfeo() {
+        return (
+          await c.pedir<{ solicitud: SolicitudOrfeo | null }>('GET', '/requerimientos/orfeo/solicitudes/ultima')
+        ).solicitud;
+      },
       async urlSoporte(path) {
         return (
           await c.pedir<{ url: string }>('POST', '/requerimientos/soportes/enlace', {

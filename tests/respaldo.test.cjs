@@ -96,7 +96,10 @@ const V3 = {
   const enGen = [...gen.slice(gen.indexOf('const TABLAS'), gen.indexOf('];', gen.indexOf('const TABLAS'))).matchAll(/'(\w+)'/g)].map(m => m[1]);
   // AD-43: TODA tabla de la base (huella_esquema.json, calculada de los scripts) está en la copia o en esta lista de
   // exclusiones con su razón. Una tabla nueva sin ninguna de las dos hace fallar esta prueba.
-  const EXCLUIDAS = {}; // tabla: 'razón' (hoy ninguna: pm_motivos entra en la copia con el 60 y req_avisos con el 66)
+  // tabla: 'razón' (pm_motivos entra en la copia con el 60 y req_avisos con el 66)
+  const EXCLUIDAS = {
+    orfeo_solicitudes: 'cola de trabajo de «Conectar con ORFEO» (script 71): cada solicitud y su resultado quedan en audit_log, que sí va en la copia'
+  };
   const huella = JSON.parse(fs.readFileSync(path.join(DIR, 'huella_esquema.json'), 'utf8'));
   const deLaBase = huella.tablas.map(t => t.tabla);
   const sinCopia = (tablas, copia, excluidas) => tablas.filter(t => !copia.includes(t) && !(t in excluidas));

@@ -60,7 +60,7 @@ const PDF = '2024/2024EE000070_1.pdf';
 async function base({ completa = false, sin6263 = false } = {}) {
   const d = await abrirPglite('script 70');
   await d.exec(DEFECTO_SUPABASE);
-  const sin = completa ? ['70'] : ['24', '70'];
+  const sin = completa ? ['70', '71'] : ['24', '70', '71']; // el 71 exige el 70
   await d.exec(instaladorSin(sin6263 ? [...sin, '62', '63', '65'] : sin));
   const [A, B] = (await d.query('select id, nombre from public.dependencias order by id limit 2')).rows;
   const [E1] = (await d.query('select id, nombre from public.entes order by id limit 1')).rows;
@@ -505,7 +505,7 @@ for (const completa of [false, true]) {
 {
   const d = await abrirPglite('script 70');
   await d.exec(DEFECTO_SUPABASE);
-  await d.exec(instaladorSin(['24', '70']));
+  await d.exec(instaladorSin(['24', '70', '71']));
   const casos = [
     ['sin la guarda del 39', 'alter table public.requerimientos disable trigger trg_req_cierre_guard;', /trg_req_cierre_guard, script 39/,
       'alter table public.requerimientos enable trigger trg_req_cierre_guard;'],
