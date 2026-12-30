@@ -22,6 +22,12 @@
 //     lleva vencido cada uno (hábiles y calendario). Entran los vencidos desde el MENOR entre el primer día del mes de hoy y
 //     hoy menos 7 días (así el 30-dic trae todo diciembre y no los de meses anteriores, y a inicios de enero no se pierden
 //     los de finales de diciembre). A Control Interno le llega cada vencido UNA sola vez por fecha límite.
+//   * Decisión de Erika (29-dic-2026 noche: «la oficina privada no la envíes»): la copia al enlace de Control Interno
+//     (copia_ci y copia_ci_vencido) NUNCA trae los requerimientos de la «Oficina de la Secretaría Privada y Despacho del
+//     Alcalde». Se reconoce por el NOMBRE de la dependencia (sin tildes ni mayúsculas, contiene «secretaria privada»), no por
+//     id, porque los id pueden diferir entre bases (excluidaDeCopiaCi). No entran ni se reservan en req_avisos. Los avisos a
+//     las dependencias no cambian.
+//   * Cada fila del correo lleva el número de ORFEO de entrada (pedido de Erika del 29-dic-2026; orfeoDe, abajo).
 //   * Nunca dos veces el mismo requerimiento con el mismo tipo y la misma fecha límite. Si la fecha límite cambia
 //     (corrección del Super administrador, script 62), se avisa de nuevo con la fecha nueva.
 // El calendario (festivos de Colombia, incluida la Ley 2578 de 2026) es COPIA del de avisos-planes/reglas.js: la
@@ -122,16 +128,21 @@ export const hastaFecha = hoy => masDias(hoy, 15);
 
 export const claveAviso = (requerimientoId, tipo, fechaLimite) => `${requerimientoId}|${tipo}|${String(fechaLimite).slice(0, 10)}`;
 const sinDep = r => r.dependencia_id === null || r.dependencia_id === undefined;
+/* ¿La dependencia queda fuera de la copia a Control Interno? Solo la Oficina de la Secretaría Privada y Despacho del Alcalde
+   (decisión de Erika del 29-dic-2026), por nombre normalizado: sin tildes, minúsculas y espacios simples. */
+export const normalizarNombre = s => String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+export const excluidaDeCopiaCi = nombre => normalizarNombre(nombre).includes('secretaria privada');
 
 /**
  * Elige los avisos de hoy.
- * @param {{hoy: string, requerimientos: object[], enviados: Set<string>}} p
+ * @param {{hoy: string, requerimientos: object[], enviados: Set<string>, dependencias?: Map}} p
+ *   dependencias: Map id → {nombre}; con él, los de la Secretaría Privada no entran en la copia a CI (excluidaDeCopiaCi).
  *   requerimientos: filas de public.requerimientos (id, radicado, asunto, fecha_limite, ente_id, dependencia_id, estado);
  *   enviados: claves claveAviso() de los avisos ya registrados en public.req_avisos.
  * @returns {{previo: object[], vencido: object[], copiaCi: object[], copiaCiVencido: object[], sinDependencia: object[]}}
  *   copiaCiVencido (script 69): los vencidos que van en la copia a Control Interno, del más antiguo al más reciente.
  */
-export function elegirAvisos({ hoy, requerimientos, enviados }) {
+export function elegirAvisos({ hoy, requerimientos, enviados, dependencias = new Map() }) {
   const out = { previo: [], vencido: [], copiaCi: [], copiaCiVencido: [], sinDependencia: [] };
   const desde = desdeFecha(hoy), desdeCi = desdeVencidosCi(hoy);
   for (const r of requerimientos) {
@@ -143,10 +154,12 @@ export function elegirAvisos({ hoy, requerimientos, enviados }) {
       if (h <= HABILES_ANTES) tipo = 'previo';
       copia = h === HABILES_ANTES;
     } else if (siguienteHabil(fin) <= hoy && fin >= desde) tipo = 'vencido';
-    // La copia a Control Interno no depende de la dependencia: Control Interno sigue el caso aunque falte el dato
-    if (copia && !enviados.has(claveAviso(r.id, 'copia_ci', fin))) out.copiaCi.push(r);
+    // La copia a Control Interno no depende de la dependencia: Control Interno sigue el caso aunque falte el dato; la
+    // Secretaría Privada nunca va en la copia (decisión de Erika del 29-dic-2026)
+    const enCopia = !excluidaDeCopiaCi((dependencias.get(r.dependencia_id) || {}).nombre);
+    if (enCopia && copia && !enviados.has(claveAviso(r.id, 'copia_ci', fin))) out.copiaCi.push(r);
     // Script 69: los vencidos también van en la copia a Control Interno (una vez por fecha límite), con o sin dependencia
-    if (fin < hoy && fin >= desdeCi && !enviados.has(claveAviso(r.id, 'copia_ci_vencido', fin))) out.copiaCiVencido.push(r);
+    if (enCopia && fin < hoy && fin >= desdeCi && !enviados.has(claveAviso(r.id, 'copia_ci_vencido', fin))) out.copiaCiVencido.push(r);
     if (!tipo || enviados.has(claveAviso(r.id, tipo, fin))) continue;
     if (sinDep(r)) out.sinDependencia.push({ ...r, tipo });
     else out[tipo].push(r);
@@ -238,8 +251,23 @@ const corto = (s, n) => {
   const t = String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
   return t.length > n ? t.slice(0, n - 1) + '…' : t;
 };
-const linea = entes => r =>
-  `${entes.get(r.ente_id) || 'Ente de control'}, radicado ${corto(r.radicado, 60)}: ${corto(r.asunto, 110)} (fecha límite ${fechaLarga(r.fecha_limite)})`;
+/*
+ * Número de ORFEO de entrada de un requerimiento (pedido de Erika del 29-dic-2026). Sale de requerimientos.hist_key =
+ * vigencia|orfeo_entrada|radicacion_ente|organismo (supabase/12_operativo_desde_historico.sql:65; mismo armado en 16, 58 y
+ * 64): es el 2.º campo. Los registrados a mano en la app no tienen hist_key (null).
+ *   * con al menos un dígito → «ORFEO 202641730103034122»
+ *   * texto sin dígitos (p. ej. «correo electronico») → «ORFEO: sin número (correo electronico)»
+ *   * sin hist_key, con menos campos o con el campo vacío → «ORFEO: sin registrar»
+ */
+export function orfeoDe(histKey) {
+  if (histKey === null || histKey === undefined) return 'ORFEO: sin registrar';
+  const partes = String(histKey).split('|');
+  const v = partes.length > 1 ? partes[1].replace(/\s+/g, ' ').trim() : '';
+  if (!v) return 'ORFEO: sin registrar';
+  return /[0-9]/.test(v) ? `ORFEO ${corto(v, 60)}` : `ORFEO: sin número (${corto(v, 60)})`;
+}
+const cabeza = (entes, r) => `${entes.get(r.ente_id) || 'Ente de control'}, radicado ${corto(r.radicado, 60)}, ${orfeoDe(r.hist_key)}`;
+const linea = entes => r => `${cabeza(entes, r)}: ${corto(r.asunto, 110)} (fecha límite ${fechaLarga(r.fecha_limite)})`;
 
 const pie = `<p style="font-size:12px;color:#5b6780;border-top:1px solid #d9dee8;padding-top:8px">Mensaje generado por la aplicación Control de Entes.</p></div>`;
 function html(parrafos, bloques, cierre) {
@@ -277,7 +305,7 @@ export const textoVencido = (fin, hoy) => {
   return `vencido hace ${plural(d.habiles, 'día hábil', 'días hábiles')} (${plural(d.calendario, 'día calendario', 'días calendario')})`;
 };
 const lineaVencido = (entes, hoy) => r =>
-  `${entes.get(r.ente_id) || 'Ente de control'}, radicado ${corto(r.radicado, 60)}: ${corto(r.asunto, 110)} (fecha límite ${fechaLarga(r.fecha_limite)}; ${textoVencido(r.fecha_limite, hoy)})`;
+  `${cabeza(entes, r)}: ${corto(r.asunto, 110)} (fecha límite ${fechaLarga(r.fecha_limite)}; ${textoVencido(r.fecha_limite, hoy)})`;
 
 /**
  * Copia al enlace de Control Interno, agrupada por dependencia (las que no tienen van en «Sin dependencia asignada»). Por

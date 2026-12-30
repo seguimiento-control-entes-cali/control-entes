@@ -220,7 +220,7 @@ const leer = f => fs.readFileSync(path.join(RAIZ, f), 'utf8');
     assert.ok(!/^export /m.test(unido)); ok();
     for (const f of ['elegirAvisos', 'armarCorreo', 'armarCopiaCi', 'claveAviso', 'copiaValida', 'correosAdministradores', 'debeCorrer',
       'desdeFecha', 'destinatarios', 'hastaFecha', 'hoyColombia', 'porDependencia', 'titularDe', 'desdeVencidosCi', 'desdeLectura', 'diasVencido',
-      'textoVencido', 'faltaRestriccion69'])
+      'textoVencido', 'faltaRestriccion69', 'orfeoDe', 'excluidaDeCopiaCi', 'normalizarNombre'])
       assert.ok(new RegExp(`^(const|function) ${f}\\b`, 'm').test(unido), `falta ${f}`), ok();
     const m = require('module');
     if (typeof m.stripTypeScriptTypes === 'function') {
@@ -399,6 +399,75 @@ const leer = f => fs.readFileSync(path.join(RAIZ, f), 'utf8');
     assert.ok(!/\btruncate\b/i.test(s69) && !/hervin|@cali\.gov\.co/i.test(codigo69) && !/avisos_req_a_dependencias\s*=\s*true/.test(codigo69)); ok();
     const { EXCLUIDOS } = await import(pathToFileURL(path.join(RAIZ, 'scripts', 'generar-instalador.mjs')).href);
     assert.ok(!('69' in EXCLUIDOS) && leer('supabase/00_instalar_todo.sql').includes('69_copia_ci_vencidos.sql')); ok(); // va en el instalador
+  }
+
+  // --- 11. Número de ORFEO de entrada en cada fila (pedido de Erika del 29-dic-2026). Valores inventados.
+  {
+    // hist_key = vigencia|orfeo_entrada|radicacion_ente|organismo (supabase/12_operativo_desde_historico.sql:65)
+    assert.ok(/h\.vigencia::text \|\| '\|' \|\| coalesce\(h\.orfeo_entrada, ''\) \|\| '\|' \|\| coalesce\(h\.radicacion_ente, ''\)/.test(leer('supabase/12_operativo_desde_historico.sql'))); ok();
+    assert.strictEqual(R.orfeoDe('2026|202699990000000001|1060.99.00.26.0001|Secretaría Inventada'), 'ORFEO 202699990000000001'); ok();
+    assert.strictEqual(R.orfeoDe('2026|correo electronico|1060.99|Secretaría Inventada'), 'ORFEO: sin número (correo electronico)'); ok();
+    assert.strictEqual(R.orfeoDe('2026|  Correo   Electronico |x|y'), 'ORFEO: sin número (Correo Electronico)'); ok(); // espacios recortados
+    assert.strictEqual(R.orfeoDe('2026|2026EE004812|x|y'), 'ORFEO 2026EE004812'); ok(); // con letras y dígitos: es número
+    assert.strictEqual(R.orfeoDe(null), 'ORFEO: sin registrar'); ok(); // registrado a mano en la app
+    assert.strictEqual(R.orfeoDe(undefined), 'ORFEO: sin registrar'); ok();
+    assert.strictEqual(R.orfeoDe(''), 'ORFEO: sin registrar'); ok();
+    assert.strictEqual(R.orfeoDe('2026||1060.99|Secretaría Inventada'), 'ORFEO: sin registrar'); ok(); // campo vacío
+    assert.strictEqual(R.orfeoDe('2026|   |x|y'), 'ORFEO: sin registrar'); ok(); // solo espacios
+    assert.strictEqual(R.orfeoDe('2026'), 'ORFEO: sin registrar'); ok(); // menos campos
+    assert.strictEqual(R.orfeoDe('2026|202699990000000002'), 'ORFEO 202699990000000002'); ok(); // solo 2 campos
+    const entes = new Map([[1, 'Contraloría Inventada']]);
+    const deps = new Map([[10, { nombre: 'Secretaría Uno' }]]);
+    const conOrfeo = req('o1', '2026-11-06', { radicado: '1060.99.00.26.0001', hist_key: '2026|202699990000000001|1060.99.00.26.0001|Secretaría Uno' });
+    const conTexto = req('o2', '2026-11-03', { hist_key: '2026|correo <electronico>|x|Secretaría Uno' });
+    const aMano = req('o3', '2026-11-06', { hist_key: null });
+    // Copia a Control Interno: por vencer y vencidos
+    const ci = R.armarCopiaCi({ requerimientos: [conOrfeo, aMano], vencidos: [conTexto], dependencias: deps, entes, sitio: '', hoy: '2026-11-04' });
+    assert.ok(ci.texto.includes('- Contraloría Inventada, radicado 1060.99.00.26.0001, ORFEO 202699990000000001: Asunto inventado o1 (fecha límite 6 nov 2026)')); ok();
+    assert.ok(ci.texto.includes(', ORFEO: sin registrar: Asunto inventado o3 (fecha límite 6 nov 2026)')); ok();
+    assert.ok(ci.texto.includes(', ORFEO: sin número (correo <electronico>): Asunto inventado o2 (fecha límite 3 nov 2026; vencido hace 1 día hábil (1 día calendario))')); ok();
+    assert.ok(ci.html.includes('ORFEO: sin número (correo &lt;electronico&gt;)') && !ci.html.includes('<electronico>')); ok(); // escapado
+    assert.ok(/^[\x20-\x7e]+$/.test(ci.asunto)); ok(); // asunto sin cambio
+    // Copia sin vencidos (correo de antes del 69) también lo lleva
+    const ci0 = R.armarCopiaCi({ requerimientos: [conOrfeo], dependencias: deps, entes, sitio: '', hoy: '2026-11-04' });
+    assert.ok(ci0.texto.includes('radicado 1060.99.00.26.0001, ORFEO 202699990000000001: ')); ok();
+    // Correo de la dependencia (por coherencia)
+    const c = R.armarCorreo({ dependencia: 'Secretaría Uno', titular: { nombre: 'Persona' }, sinTitular: false, previo: [conOrfeo], vencido: [conTexto],
+      entes, sitio: '', hoy: '2026-11-04' });
+    assert.ok(c.texto.includes('radicado 1060.99.00.26.0001, ORFEO 202699990000000001: Asunto inventado o1 (fecha límite 6 nov 2026)')); ok();
+    assert.ok(c.texto.includes(', ORFEO: sin número (correo <electronico>): Asunto inventado o2')); ok();
+    assert.strictEqual(c.asunto, 'Aviso de vencimiento de requerimientos'); ok();
+    // La función pide hist_key a la base
+    assert.ok(leer('supabase/functions/avisos-requerimientos/index.ts').includes("select('id, radicado, hist_key, asunto, fecha_limite, ente_id, dependencia_id, estado')")); ok();
+  }
+
+  // --- 12. La Secretaría Privada no va en la copia a Control Interno (decisión de Erika del 29-dic-2026 noche)
+  {
+    for (const nom of ['Oficina de la Secretaría Privada y Despacho del Alcalde', 'OFICINA DE LA SECRETARIA PRIVADA Y DESPACHO DEL ALCALDE',
+      '  oficina de la secretaría   privada ', 'Secretaría Privada'])
+      assert.strictEqual(R.excluidaDeCopiaCi(nom), true, nom), ok();
+    for (const nom of ['Secretaría de Salud', 'Departamento Administrativo de Control Interno', 'Secretaría de Gobierno', '', null, undefined])
+      assert.strictEqual(R.excluidaDeCopiaCi(nom), false, String(nom)), ok();
+    // Validación del PR #283: con los 30 nombres de supabase/02_seed.sql:18-47 solo se excluye la Oficina Privada; un nombre
+    // que diga solo «Privada» (sin «Secretaría») NO se excluye: ante la duda, Control Interno recibe la copia
+    const seed = leer('supabase/02_seed.sql').split('\n').slice(17, 47).map(l => (l.match(/\('([^']+)'\)/) || [])[1]);
+    assert.strictEqual(seed.filter(Boolean).length, 30); ok();
+    assert.deepStrictEqual(seed.filter(R.excluidaDeCopiaCi), ['Oficina de la Secretaría Privada y Despacho del Alcalde']); ok();
+    for (const nom of ['Privada', 'privada', 'Oficina Privada', 'Despacho del Alcalde'])
+      assert.strictEqual(R.excluidaDeCopiaCi(nom), false, nom), ok();
+    const deps = new Map([[10, { nombre: 'Secretaría Uno' }], [77, { nombre: 'Oficina de la Secretaría Privada y Despacho del Alcalde' }]]);
+    const l = [req('p-prev', '2026-12-31', { dependencia_id: 77 }), req('p-venc', '2026-12-28', { dependencia_id: 77 }),
+      req('u-prev', '2026-12-31'), req('u-venc', '2026-12-28'), req('s-venc', '2026-12-23', { dependencia_id: null })];
+    const e = R.elegirAvisos({ hoy: '2026-12-29', requerimientos: l, enviados: new Set(), dependencias: deps });
+    assert.deepStrictEqual(ids(e.copiaCi), ['u-prev']); ok(); // vence en 2 hábiles (30 y 31-dic): la Privada no
+    assert.deepStrictEqual(ids(e.copiaCiVencido), ['s-venc', 'u-venc']); ok(); // vencidos: la Privada no; sin dependencia sí
+    // Los avisos a las dependencias no cambian: la Privada sigue en previo y vencido
+    assert.deepStrictEqual([ids(e.previo), ids(e.vencido)], [['p-prev', 'u-prev'], ['p-venc', 'u-venc']]); ok();
+    // Sin mapa de dependencias (como antes) no se excluye nada
+    const e0 = R.elegirAvisos({ hoy: '2026-12-29', requerimientos: l, enviados: new Set() });
+    assert.deepStrictEqual(ids(e0.copiaCi), ['p-prev', 'u-prev']); ok();
+    // La función le pasa el mapa de dependencias
+    assert.ok(leer('supabase/functions/avisos-requerimientos/index.ts').includes('elegirAvisos({ hoy, requerimientos: reqs.data ?? [], enviados, dependencias: depN })')); ok();
   }
 
   console.log(`OK: ${n} verificaciones del aviso de vencimiento de requerimientos`);
