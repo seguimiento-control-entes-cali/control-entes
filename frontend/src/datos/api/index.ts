@@ -4,6 +4,7 @@
 // notificaciones → []), se hace lo mismo con los errores de negocio; los fallos del backend (FalloBackend) suben a
 // combinar.ts, que vuelve a Supabase directo.
 import { ErrorDatos, type Datos, type ResultadoCargaExcel } from '../contratos';
+import type { CierreOrfeoHecho, RevisionCierreOrfeo } from '../../dominio/cierre-orfeo';
 import type { Requerimiento } from '../../dominio/requerimientos';
 import { celularOculto, type Organismo, type Responsable } from '../../dominio/directorio';
 import type { HistoricoAlDia } from '../../dominio/historico';
@@ -39,7 +40,7 @@ export const ESCRITURAS: Readonly<Record<ModuloConectable, readonly string[]>> =
   historico: ['cargarVigencias'],
   actividad: ['registrarNotificacion', 'registrarInforme'],
   cruces: ['guardarTema', 'guardarRevision'],
-  requerimientos: ['crear', 'cerrar', 'escalar', 'corregir', 'reabrir'],
+  requerimientos: ['crear', 'cerrar', 'escalar', 'corregir', 'reabrir', 'cerrarConOrfeo'],
   planes: [
     'guardar',
     'eliminar',
@@ -269,6 +270,13 @@ export function datosApi(c: ClienteApi): DatosApi {
           respuesta: 'nada'
         });
       },
+      revisarCierreOrfeo: lineas =>
+        c.pedir<RevisionCierreOrfeo>('POST', '/requerimientos/cierre-orfeo/revision', {
+          json: { lineas },
+          lectura: true
+        }),
+      cerrarConOrfeo: (lineas, motivo) =>
+        c.pedir<CierreOrfeoHecho>('POST', '/requerimientos/cierre-orfeo', { json: { lineas, motivo } }),
       async urlSoporte(path) {
         return (
           await c.pedir<{ url: string }>('POST', '/requerimientos/soportes/enlace', {

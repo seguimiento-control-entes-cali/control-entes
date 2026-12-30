@@ -43,6 +43,7 @@ from control_entes.modules.requerimientos.dominio.modelos import (
     ruta_soporte,
     validar_cierre,
     validar_correccion,
+    validar_motivo_cierre_orfeo,
     validar_motivo_reapertura,
     validar_nuevo,
     validar_reapertura,
@@ -160,3 +161,24 @@ async def reabrir(repositorio: RepositorioRequerimientos, requerimiento_id: str,
     if error:
         raise DatosRechazados(error)
     await repositorio.reabrir(requerimiento_id, limpio)
+
+
+async def revisar_cierre_orfeo(
+    repositorio: RepositorioRequerimientos, lineas: list[dict[str, str]]
+) -> dict[str, object]:
+    """Vista previa de «Cerrar con ORFEO» (script 70): la base dice, línea por línea, si se puede cerrar o por qué no.
+    No cambia nada. Quién puede (admin con su código) lo decide la base; la ruta ya filtró el rol."""
+    return await repositorio.revisar_cierre_orfeo(lineas)
+
+
+async def cerrar_con_orfeo(
+    repositorio: RepositorioRequerimientos, lineas: list[dict[str, str]], motivo: str
+) -> dict[str, object]:
+    """Cierra uno o varios abiertos con el radicado ORFEO de respuesta, sin PDF (script 70; solo el Super
+    administrador, con motivo, todo o nada). El motivo se revisa antes de escribir, como la pantalla; lo demás (cada
+    línea, el rol y el código) lo vuelve a revisar la base dentro de la misma transacción."""
+    limpio = motivo.strip()
+    error = validar_motivo_cierre_orfeo(limpio)
+    if error:
+        raise DatosRechazados(error)
+    return await repositorio.cerrar_con_orfeo(lineas, limpio)

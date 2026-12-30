@@ -16,6 +16,7 @@ import {
 import { esRol } from '../../dominio/roles';
 import type { RevisionCruce, TemaManual } from '../../dominio/cruces';
 import type { Requerimiento } from '../../dominio/requerimientos';
+import type { CierreOrfeoHecho, RevisionCierreOrfeo } from '../../dominio/cierre-orfeo';
 import type { Database, Json } from './tipos.generados';
 import { huellaArchivo } from '../../dominio/huella-archivo';
 import { fechaColombia } from '../../dominio/fechas';
@@ -261,6 +262,8 @@ export function errorPlanes(error: { message: string }): ErrorDatos {
 }
 
 /** La base todavía no tiene una función nueva (script sin instalar): PGRST202 de la API o 42883 de PostgreSQL. */
+const FALTA_SCRIPT_70 = 'Falta ejecutar en Supabase el script supabase/70_cerrar_con_radicado_orfeo.sql';
+
 const esFuncionFaltante = (e: { code?: string; message?: string }) =>
   e.code === 'PGRST202' || e.code === '42883' || /Could not find the function/i.test(e.message ?? '');
 /** La base todavía no tiene una columna nueva (script sin instalar): 42703 de PostgreSQL o PGRST204 de la API. */
@@ -1484,6 +1487,27 @@ export function datosSupabase(sb: ClienteSupabase): Datos {
             );
           throw errorRequerimiento(error);
         }
+      },
+      async revisarCierreOrfeo(lineas) {
+        const { data, error } = await sb.rpc('revisar_cierre_orfeo', {
+          p_lineas: [...lineas] as unknown as Json
+        });
+        if (error) {
+          if (esFuncionFaltante(error)) throw new ErrorDatos('otro', FALTA_SCRIPT_70);
+          throw errorRequerimiento(error);
+        }
+        return data as unknown as RevisionCierreOrfeo;
+      },
+      async cerrarConOrfeo(lineas, motivo) {
+        const { data, error } = await sb.rpc('cerrar_con_orfeo', {
+          p_lineas: [...lineas] as unknown as Json,
+          p_motivo: motivo.trim()
+        });
+        if (error) {
+          if (esFuncionFaltante(error)) throw new ErrorDatos('otro', FALTA_SCRIPT_70);
+          throw errorRequerimiento(error);
+        }
+        return data as unknown as CierreOrfeoHecho;
       },
       async urlSoporte(path) {
         const registro = await registrarDescarga(sb, 'soportes', path);

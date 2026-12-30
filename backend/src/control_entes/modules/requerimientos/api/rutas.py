@@ -13,6 +13,9 @@ Ruta → contrato de la 3.0 (``frontend/src/datos/contratos/index.ts:235-262``) 
   código de verificación y el motivo; responde 204);
 * ``POST /{id}/reapertura`` ``{motivo}`` → ``reabrir`` → solo admin (``reabrir_requerimiento``, script 63: exige
   además el código de verificación y el motivo; responde 204);
+* ``POST /cierre-orfeo/revision`` ``{lineas}`` (solo lee) → ``revisarCierreOrfeo`` y ``POST /cierre-orfeo``
+  ``{lineas, motivo}`` → ``cerrarConOrfeo`` → solo admin (``revisar_cierre_orfeo`` y ``cerrar_con_orfeo``, script 70:
+  cerrar con el radicado ORFEO de respuesta, sin PDF, con motivo, todo o nada);
 * ``POST /soportes/enlace`` ``{path}`` (solo lee) → ``urlSoporte`` (:261) → cualquier rol (``soportes_read``,
   ``46:81-91``).
 
@@ -44,6 +47,7 @@ from control_entes.core.sesion import Rol
 from control_entes.core.transacciones import transacciones_de
 from control_entes.modules.requerimientos.aplicacion import casos
 from control_entes.modules.requerimientos.dominio.modelos import (
+    MAXIMO_LINEAS_ORFEO,
     MENSAJE_PDF_GRANDE,
     MENSAJE_RUTA_INVALIDA,
     MOTIVO_MAXIMO,
@@ -138,6 +142,72 @@ class ReaperturaEntrada(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     motivo: Annotated[str, Field(max_length=MOTIVO_MAXIMO + 200)]
+
+
+class LineaCierreOrfeoEntrada(BaseModel):
+    """Una línea de «Cerrar con ORFEO» (script 70): el requerimiento por su ORFEO de entrada o por su id, el radicado
+    de respuesta y, si se conoce, la fecha de respuesta (AAAA-MM-DD; sin ella, hoy en Colombia). Los formatos los revisa
+    la base (``revisar_cierre_orfeo``), que responde por qué no se puede cada línea. Campos desconocidos → 422."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    entrada: Annotated[str, Field(max_length=60)] = ""
+    id: Annotated[str, Field(max_length=60)] = ""
+    salida: Annotated[str, Field(max_length=60)] = ""
+    fecha: Annotated[str, Field(max_length=20)] = ""
+
+
+class RevisionCierreOrfeoEntrada(BaseModel):
+    """Cuerpo de ``revisarCierreOrfeo`` (script 70). El tope de 500 líneas lo dice la base con su mensaje; aquí solo un
+    techo de defensa."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    lineas: Annotated[list[LineaCierreOrfeoEntrada], Field(max_length=MAXIMO_LINEAS_ORFEO * 2)]
+
+
+class CierreOrfeoEntrada(RevisionCierreOrfeoEntrada):
+    """Cuerpo de ``cerrarConOrfeo`` (script 70): las líneas y UN motivo para todas."""
+
+    motivo: Annotated[str, Field(max_length=MOTIVO_MAXIMO + 200)]
+
+
+class LineaRevisada(BaseModel):
+    """Una línea de la respuesta de ``revisar_cierre_orfeo`` (mismos nombres que la base y la 3.0)."""
+
+    linea: int
+    entrada: str
+    salida: str
+    fecha: str | None
+    estado: str
+    detalle: str
+    id: str | None
+    radicado: str | None
+    vigencia: int | None
+    ente: str | None
+    dependencia: str | None
+    asunto: str | None
+
+
+class RevisionCierreOrfeoRespuesta(BaseModel):
+    revisadas: int
+    validas: int
+    hoy: str
+    lineas: list[LineaRevisada]
+
+
+class CerradoConOrfeo(BaseModel):
+    linea: int
+    id: str
+    radicado: str | None
+    entrada: str
+    salida: str
+    fecha: str
+
+
+class CierreOrfeoRespuesta(BaseModel):
+    cerrados: int
+    requerimientos: list[CerradoConOrfeo]
 
 
 class RequerimientoCreado(BaseModel):
@@ -313,6 +383,38 @@ async def reabrir(
 ) -> Response:
     await casos.reabrir(_repositorio(request, contexto), str(requerimiento_id), cuerpo.motivo)
     return Response(status_code=204)
+
+
+@router.post(
+    "/cierre-orfeo/revision",
+    response_model=RevisionCierreOrfeoRespuesta,
+    summary="Revisa una lista para «Cerrar con ORFEO», sin cambiar nada (solo Super administrador; script 70)",
+)
+async def revisar_cierre_orfeo(
+    request: Request,
+    cuerpo: RevisionCierreOrfeoEntrada,
+    contexto: Annotated[ContextoAcceso, acceso_roles(Rol.ADMIN)],
+) -> RevisionCierreOrfeoRespuesta:
+    lineas = [linea.model_dump() for linea in cuerpo.lineas]
+    return RevisionCierreOrfeoRespuesta.model_validate(
+        await casos.revisar_cierre_orfeo(_repositorio(request, contexto), lineas)
+    )
+
+
+@router.post(
+    "/cierre-orfeo",
+    response_model=CierreOrfeoRespuesta,
+    summary="Cierra con el radicado ORFEO de respuesta, sin PDF, con motivo (solo Super administrador; script 70)",
+)
+async def cerrar_con_orfeo(
+    request: Request,
+    cuerpo: CierreOrfeoEntrada,
+    contexto: Annotated[ContextoAcceso, acceso_roles(Rol.ADMIN)],
+) -> CierreOrfeoRespuesta:
+    lineas = [linea.model_dump() for linea in cuerpo.lineas]
+    return CierreOrfeoRespuesta.model_validate(
+        await casos.cerrar_con_orfeo(_repositorio(request, contexto), lineas, cuerpo.motivo)
+    )
 
 
 @router.post("/soportes/enlace", response_model=EnlaceSoporte, summary="Enlace temporal (5 minutos) del PDF de soporte")

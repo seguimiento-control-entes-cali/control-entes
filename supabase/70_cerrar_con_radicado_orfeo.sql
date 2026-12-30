@@ -212,9 +212,13 @@ begin
       v_estado := 'incompleta';
       v_detalle := 'Falta el ORFEO de entrada o el radicado de respuesta.';
     else
+      -- El 2.º campo de hist_key puede traer DOS ORFEO de entrada separados por « - » (p. ej. «<orfeo1> - <orfeo2>»):
+      -- se compara con cada uno, no con el campo entero. Si el ORFEO está en más de un abierto, la línea es «ambiguo».
       select count(*), count(*) filter (where q.estado = 'abierto') into v_total, v_abiertos
         from public.requerimientos q
-       where (q.hist_key is not null and pg_catalog.btrim(pg_catalog.split_part(q.hist_key, '|', 2)) = v_ent)
+       where (q.hist_key is not null and exists (
+                select 1 from pg_catalog.unnest(pg_catalog.regexp_split_to_array(pg_catalog.split_part(q.hist_key, '|', 2), '\s+-\s+')) o(n)
+                 where pg_catalog.btrim(o.n) = v_ent))
           or (q.hist_key is null and q.radicado = pg_catalog.upper(v_ent));
       if v_total = 0 then
         v_estado := 'no_encontrado';
@@ -224,7 +228,9 @@ begin
         v_detalle := 'Hay ' || v_abiertos || ' requerimientos abiertos con ese ORFEO de entrada: ciérrelos uno por uno desde su detalle.';
       else
         select * into r from public.requerimientos q
-         where (q.hist_key is not null and pg_catalog.btrim(pg_catalog.split_part(q.hist_key, '|', 2)) = v_ent)
+         where (q.hist_key is not null and exists (
+                select 1 from pg_catalog.unnest(pg_catalog.regexp_split_to_array(pg_catalog.split_part(q.hist_key, '|', 2), '\s+-\s+')) o(n)
+                 where pg_catalog.btrim(o.n) = v_ent))
             or (q.hist_key is null and q.radicado = pg_catalog.upper(v_ent))
          order by (q.estado = 'abierto') desc, q.fecha_cierre desc nulls last
          limit 1;

@@ -254,6 +254,14 @@ class RepoFalso:
     async def reabrir(self, requerimiento_id: str, motivo: str) -> None:
         self.llamadas.append(("reabrir", (requerimiento_id, motivo)))
 
+    async def revisar_cierre_orfeo(self, lineas: list[dict[str, str]]) -> dict[str, object]:
+        self.llamadas.append(("revisar_cierre_orfeo", (lineas,)))
+        return {"revisadas": len(lineas), "validas": len(lineas), "lineas": []}
+
+    async def cerrar_con_orfeo(self, lineas: list[dict[str, str]], motivo: str) -> dict[str, object]:
+        self.llamadas.append(("cerrar_con_orfeo", (lineas, motivo)))
+        return {"cerrados": len(lineas), "requerimientos": []}
+
 
 @dataclass
 class SoportesFalsos:
@@ -436,6 +444,23 @@ def test_corregir_limpia_revisa_y_pasa_a_la_base() -> None:
     with pytest.raises(DatosRechazados, match="motivo"):
         asyncio.run(casos.corregir(repo, "id-1", sin_motivo))
     assert [n for n, _ in repo.llamadas] == ["para_corregir"]
+
+
+def test_cerrar_con_orfeo_revisa_el_motivo_antes_de_llamar_a_la_base() -> None:
+    """Script 70: sin motivo (o corto, o largo) no se llama a la base; con motivo va recortado."""
+    lineas = [{"entrada": "900000000000000001", "salida": "910000000000000001"}]
+    for malo in ("", "   ", " corto ", "x" * 1001):
+        repo = RepoFalso()
+        with pytest.raises(DatosRechazados, match="motivo"):
+            asyncio.run(casos.cerrar_con_orfeo(repo, lineas, malo))
+        assert repo.llamadas == []
+    repo = RepoFalso()
+    resultado = asyncio.run(casos.cerrar_con_orfeo(repo, lineas, "  Respuesta ya radicada en ORFEO  "))
+    assert resultado["cerrados"] == 1
+    assert repo.llamadas == [("cerrar_con_orfeo", (lineas, "Respuesta ya radicada en ORFEO"))]
+    repo = RepoFalso()
+    asyncio.run(casos.revisar_cierre_orfeo(repo, lineas))
+    assert repo.llamadas == [("revisar_cierre_orfeo", (lineas,))]
 
 
 def test_b51_sin_registro_de_la_descarga_no_hay_enlace() -> None:

@@ -176,6 +176,60 @@ describe('3.0 · Tablero y Requerimientos (demo)', () => {
     expect(within(otra).getByRole('button', { name: /Registrar respuesta/ })).toBeTruthy();
   });
 
+  it('Super administrador: «Cerrar con ORFEO» revisa la lista pegada y cierra sin PDF con motivo (script 70)', async () => {
+    montar();
+    await entrar('admin.demo@cali.gov.co');
+    fireEvent.click(menu().getByRole('link', { name: 'Requerimientos' }));
+    const tabla = await screen.findByRole('table', { name: 'Requerimientos de la vigencia' });
+    await waitFor(() => expect(within(tabla).getAllByRole('row').length).toBeGreaterThan(1));
+    const abierta = within(tabla)
+      .getAllByRole('row')
+      .slice(1)
+      .find(f => /Límite/.test(f.textContent ?? ''));
+    const radicado = abierta?.children[1]?.textContent ?? '';
+    expect(radicado).not.toBe('');
+    fireEvent.click(screen.getByRole('button', { name: /^Cerrar con ORFEO$/ }));
+    const ventana = await screen.findByRole('dialog');
+    // Datos ficticios: el radicado de la demo, un ORFEO que no existe, un comentario y una línea mal escrita
+    fireEvent.change(within(ventana).getByLabelText(/Lista: ORFEO de entrada/), {
+      target: {
+        value: '# comentario\n' + radicado + '\t202699999900000001\nNOEXISTE-1 202699999900000002\nMALA 12'
+      }
+    });
+    fireEvent.click(within(ventana).getByRole('button', { name: /Revisar/ }));
+    expect(await within(ventana).findByText(/1 línea mal escrita/)).toBeTruthy();
+    const previa = await within(ventana).findByRole('table', { name: 'Vista previa del cierre con ORFEO' });
+    expect(within(previa).getByText(/^Sí · /)).toBeTruthy();
+    expect(within(previa).getByText(/No encontrado/)).toBeTruthy();
+    const cerrar = within(ventana).getByRole('button', { name: /Cerrar 1 requerimiento/ });
+    fireEvent.click(cerrar);
+    expect(
+      await within(ventana).findByText('Escriba el motivo del cierre con ORFEO (mínimo 10 caracteres).')
+    ).toBeTruthy();
+    fireEvent.change(within(ventana).getByLabelText(/Motivo del cierre con ORFEO/), {
+      target: { value: 'La respuesta ya está radicada en ORFEO' }
+    });
+    fireEvent.click(cerrar);
+    expect(await screen.findByText(/1 requerimiento cerrado con el radicado ORFEO/)).toBeTruthy();
+  });
+
+  it('Super administrador: en el detalle de un abierto ve «Cerrar con radicado ORFEO (sin PDF)»', async () => {
+    montar();
+    await entrar('admin.demo@cali.gov.co');
+    fireEvent.click(menu().getByRole('link', { name: 'Requerimientos' }));
+    const tabla = await screen.findByRole('table', { name: 'Requerimientos de la vigencia' });
+    await waitFor(() => expect(within(tabla).getAllByRole('row').length).toBeGreaterThan(1));
+    const abierta = within(tabla)
+      .getAllByRole('row')
+      .slice(1)
+      .find(f => /Límite/.test(f.textContent ?? ''));
+    fireEvent.click(abierta as HTMLElement);
+    const det = await screen.findByRole('dialog');
+    fireEvent.click(within(det).getByRole('button', { name: /Cerrar con radicado ORFEO \(sin PDF\)/ }));
+    const ventana = await screen.findByRole('dialog');
+    expect(within(ventana).getByLabelText('Radicado ORFEO de respuesta')).toBeTruthy();
+  });
+
   it('Control Interno: en un requerimiento CERRADO no ve «Reabrir» (solo Super administrador, script 63)', async () => {
     // Validador del PR #266: la prueba del enlace abre un requerimiento abierto, donde el botón nunca sale; aquí se
     // abre uno cerrado con un rol que lo ve todo, para que mostrar «Reabrir» a otro rol no pase inadvertido.
@@ -197,6 +251,8 @@ describe('3.0 · Tablero y Requerimientos (demo)', () => {
     const det = await screen.findByRole('dialog');
     expect(within(det).getByText('Cerrado')).toBeTruthy();
     expect(within(det).queryByRole('button', { name: /Reabrir/ })).toBeNull();
+    // «Cerrar con ORFEO» (script 70) también es solo del Super administrador
+    expect(screen.queryByRole('button', { name: /^Cerrar con ORFEO$/ })).toBeNull();
   });
 
   it('Enlace: solo ve su dependencia y no puede registrar en otra', async () => {
@@ -215,6 +271,9 @@ describe('3.0 · Tablero y Requerimientos (demo)', () => {
     expect(within(det).queryByRole('button', { name: /Corregir/ })).toBeNull();
     // «Reabrir» también es solo del Super administrador (script 63)
     expect(within(det).queryByRole('button', { name: /Reabrir/ })).toBeNull();
+    // y «Cerrar con ORFEO» (script 70), en la lista y en el detalle de un abierto
+    expect(within(det).queryByRole('button', { name: /Cerrar con radicado ORFEO/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Cerrar con ORFEO$/ })).toBeNull();
     fireEvent.click(within(det).getByRole('button', { name: 'Cerrar' }));
     fireEvent.click(screen.getByRole('button', { name: /Nuevo/ }));
     const nuevo = await screen.findByRole('dialog');

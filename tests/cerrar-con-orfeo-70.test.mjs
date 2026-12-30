@@ -484,4 +484,41 @@ for (const completa of [false, true]) {
   }
   await d.close();
 }
+
+// 11. Lote grande, como la lista real (64 pares al 29-dic-2026; aquí 70 FICTICIOS de la vigencia 2025): un solo llamado
+// sin usuario (SQL Editor) los revisa y los cierra todos, con un solo evento 'script-70' y la cadena íntegra.
+{
+  const d = await base();
+  const VIG25 = 2025;
+  const N = 70;
+  const filas = Array.from({ length: N }, (_, i) => ({
+    vigencia: VIG25, hoja_excel: 'CONTROL', radicacion_ente: `OF-70-L${i}`, ente: d.ENTE_N, orfeo_entrada: ENT(1000 + i),
+    fecha_recibo: '2025-03-03', organismo: i % 2 ? d.ORG.A : d.ORG.B, tipo_organismo: 'Secretaría',
+    asunto: `PRUEBA 70 · lote ${i}`, termino_dias_habiles: 15, fecha_maxima: '2025-03-24', orfeo_respuesta: null,
+    fecha_respuesta: null, respondio: 'No', tardia: 'No aplica', oportunidad: 'Sin respuesta (vencida)',
+    retraso_dias_habiles: null, dias_habiles_responder: null, estado_excel: null, observaciones: null, fila_excel: i + 1
+  }));
+  await d.query('select public.cargar_historico($1::jsonb)', [
+    JSON.stringify({ vigencias: [VIG25], archivos: ['lote_ficticio_2025.xlsx'], corte: '2025-12-31', filas })
+  ]);
+  const LOTE = filas.map((f, i) => ({ entrada: f.orfeo_entrada, salida: SAL(5000 + i) }));
+  const r = await flujo(d, [
+    LEER(`select count(*)::int as v from public.requerimientos where vigencia = ${VIG25} and estado = 'abierto'`),
+    REVISAR('sql', LOTE),
+    CERRAR('sql', LOTE),
+    LEER(`select count(*)::int as v from public.requerimientos where vigencia = ${VIG25} and estado = 'cerrado'
+            and soporte_path is null and cierre_orfeo_por_email = 'sistema'`),
+    LEER(`select concat_ws('|', count(*), max((detalle ->> 'cerrados')::int)) as v from public.eventos_sistema
+           where origen = 'script-70'`),
+    LEER(`select (select count(*) from (select id, prev_hash, lag(hash) over (order by id) as ant from public.audit_log) x
+                   where x.ant is not null and x.prev_hash <> x.ant)::int as v`)
+  ]);
+  eq(res(r[0]), N, `lote: ${N} abiertos ficticios sembrados por el Excel`);
+  eq(res(r[1])?.validas, N, `lote: la revisión da las ${N} líneas como válidas`);
+  eq(res(r[2])?.cerrados, N, `lote: un solo llamado sin usuario cierra los ${N}`);
+  eq(res(r[3]), N, `lote: los ${N} quedan cerrados, sin PDF y como «sistema»`);
+  eq(res(r[4]), `1|${N}`, `lote: un solo evento 'script-70' con ${N} cerrados`);
+  eq(res(r[5]), 0, `lote: la cadena de auditoría sigue íntegra`);
+  await d.close();
+}
 console.log(`OK script 70: ${n} verificaciones`);
