@@ -3099,6 +3099,13 @@
     },
     {
       "nula": true,
+      "tipo": "text",
+      "tabla": "requerimientos",
+      "columna": "cierre_orfeo_nota",
+      "defecto": null
+    },
+    {
+      "nula": true,
       "tipo": "uuid",
       "tabla": "requerimientos",
       "columna": "cierre_orfeo_por",
@@ -3387,7 +3394,7 @@
       "seguridad_definidor": true
     },
     {
-      "md5": "8646268e2265ffb2e98fd34d76fd2501",
+      "md5": "d02d815276630be18b51853fb1e959a0",
       "nombre": "cerrar_con_orfeo",
       "devuelve": "jsonb",
       "argumentos": "p_lineas jsonb, p_motivo text",
@@ -3969,7 +3976,7 @@
       "seguridad_definidor": false
     },
     {
-      "md5": "ae9d285c79ec3b6800780dd7743141e0",
+      "md5": "075118a9a3f19ae53a833701a1056cf7",
       "nombre": "req_cierre_orfeo_guard",
       "devuelve": "trigger",
       "argumentos": "",
@@ -4009,7 +4016,7 @@
       "seguridad_definidor": true
     },
     {
-      "md5": "f614107a79d15387b18d4164fb1740c7",
+      "md5": "01694b144f00150f2408b9e5669c1401",
       "nombre": "revisar_cierre_orfeo",
       "devuelve": "jsonb",
       "argumentos": "p_lineas jsonb",

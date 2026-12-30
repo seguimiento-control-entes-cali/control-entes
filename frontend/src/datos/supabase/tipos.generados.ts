@@ -1323,6 +1323,7 @@ export interface Database {
           cierre_orfeo_por: string | null;
           cierre_orfeo_por_email: string | null;
           cierre_orfeo_at: string | null;
+          cierre_orfeo_nota: string | null;
         };
         Insert: {
           id?: string;
@@ -1354,6 +1355,7 @@ export interface Database {
           cierre_orfeo_por?: string | null;
           cierre_orfeo_por_email?: string | null;
           cierre_orfeo_at?: string | null;
+          cierre_orfeo_nota?: string | null;
         };
         Update: {
           id?: string;
@@ -1385,6 +1387,7 @@ export interface Database {
           cierre_orfeo_por?: string | null;
           cierre_orfeo_por_email?: string | null;
           cierre_orfeo_at?: string | null;
+          cierre_orfeo_nota?: string | null;
         };
         Relationships: [];
       };

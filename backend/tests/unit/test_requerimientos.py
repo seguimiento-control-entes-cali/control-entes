@@ -55,6 +55,7 @@ from control_entes.modules.requerimientos.dominio.modelos import (
     ruta_soporte,
     validar_cierre,
     validar_correccion,
+    validar_motivo_cierre_orfeo,
     validar_nuevo,
     validar_reapertura,
 )
@@ -167,6 +168,12 @@ def test_validar_correccion_igual_a_la_3_0(caso: dict[str, Any]) -> None:
 def test_validar_reapertura_igual_a_la_3_0(caso: dict[str, Any]) -> None:
     """Script 63: «Reabrir requerimiento» revisa lo mismo, en el mismo orden y con los mismos textos que la 3.0."""
     assert validar_reapertura(caso["motivo"], caso["estado"]) == caso["error"]
+
+
+@pytest.mark.parametrize("caso", DATOS["motivosOrfeo"], ids=lambda c: str(c["error"])[:30])
+def test_validar_motivo_cierre_orfeo_igual_a_la_3_0(caso: dict[str, Any]) -> None:
+    """Script 70: el motivo de «Cerrar con ORFEO» se revisa igual y con los mismos textos que la 3.0."""
+    assert validar_motivo_cierre_orfeo(caso["motivo"]) == caso["error"]
 
 
 @pytest.mark.parametrize("caso", DATOS["fechas"], ids=lambda c: c["f"] or "vacia")

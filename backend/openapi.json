@@ -1572,6 +1572,17 @@
             "title": "Linea",
             "type": "integer"
           },
+          "nota": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nota"
+          },
           "radicado": {
             "anyOf": [
               {
@@ -1584,8 +1595,19 @@
             "title": "Radicado"
           },
           "salida": {
-            "title": "Salida",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Salida"
+          },
+          "sin_radicado": {
+            "title": "Sin Radicado",
+            "type": "boolean"
           }
         },
         "required": [
@@ -1594,6 +1616,8 @@
           "radicado",
           "entrada",
           "salida",
+          "sin_radicado",
+          "nota",
           "fecha"
         ],
         "title": "CerradoConOrfeo",
@@ -1636,10 +1660,15 @@
             },
             "title": "Requerimientos",
             "type": "array"
+          },
+          "sin_radicado": {
+            "title": "Sin Radicado",
+            "type": "integer"
           }
         },
         "required": [
           "cerrados",
+          "sin_radicado",
           "requerimientos"
         ],
         "title": "CierreOrfeoRespuesta",
@@ -3945,6 +3974,12 @@
             "title": "Id",
             "type": "string"
           },
+          "nota": {
+            "default": "",
+            "maxLength": 1200,
+            "title": "Nota",
+            "type": "string"
+          },
           "salida": {
             "default": "",
             "maxLength": 60,
@@ -4029,6 +4064,17 @@
             "title": "Linea",
             "type": "integer"
           },
+          "nota": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nota"
+          },
           "radicado": {
             "anyOf": [
               {
@@ -4041,8 +4087,19 @@
             "title": "Radicado"
           },
           "salida": {
-            "title": "Salida",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Salida"
+          },
+          "sin_radicado": {
+            "title": "Sin Radicado",
+            "type": "boolean"
           },
           "vigencia": {
             "anyOf": [
@@ -4060,6 +4117,8 @@
           "linea",
           "entrada",
           "salida",
+          "sin_radicado",
+          "nota",
           "fecha",
           "estado",
           "detalle",
@@ -6509,6 +6568,10 @@
             "title": "Revisadas",
             "type": "integer"
           },
+          "sin_radicado": {
+            "title": "Sin Radicado",
+            "type": "integer"
+          },
           "validas": {
             "title": "Validas",
             "type": "integer"
@@ -6517,6 +6580,7 @@
         "required": [
           "revisadas",
           "validas",
+          "sin_radicado",
           "hoy",
           "lineas"
         ],
@@ -11483,7 +11547,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "Cierra uno o varios con el radicado ORFEO de respuesta, sin PDF, con motivo (solo Super administrador; script 70)",
+        "summary": "Cierra con el radicado ORFEO de respuesta, sin PDF, con motivo (solo Super administrador; script 70)",
         "tags": [
           "requerimientos"
         ]

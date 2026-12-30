@@ -155,6 +155,8 @@ class LineaCierreOrfeoEntrada(BaseModel):
     id: Annotated[str, Field(max_length=60)] = ""
     salida: Annotated[str, Field(max_length=60)] = ""
     fecha: Annotated[str, Field(max_length=20)] = ""
+    # Respondido como anexo, sin radicado de salida (30-dic-2026): salida = "SIN_RADICADO" y la nota de la línea
+    nota: Annotated[str, Field(max_length=MOTIVO_MAXIMO + 200)] = ""
 
 
 class RevisionCierreOrfeoEntrada(BaseModel):
@@ -177,7 +179,9 @@ class LineaRevisada(BaseModel):
 
     linea: int
     entrada: str
-    salida: str
+    salida: str | None
+    sin_radicado: bool
+    nota: str | None
     fecha: str | None
     estado: str
     detalle: str
@@ -192,6 +196,7 @@ class LineaRevisada(BaseModel):
 class RevisionCierreOrfeoRespuesta(BaseModel):
     revisadas: int
     validas: int
+    sin_radicado: int
     hoy: str
     lineas: list[LineaRevisada]
 
@@ -201,12 +206,15 @@ class CerradoConOrfeo(BaseModel):
     id: str
     radicado: str | None
     entrada: str
-    salida: str
+    salida: str | None
+    sin_radicado: bool
+    nota: str | None
     fecha: str
 
 
 class CierreOrfeoRespuesta(BaseModel):
     cerrados: int
+    sin_radicado: int
     requerimientos: list[CerradoConOrfeo]
 
 

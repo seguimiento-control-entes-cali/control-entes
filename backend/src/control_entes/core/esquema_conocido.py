@@ -421,6 +421,7 @@ _COLUMNAS_POR_RELACION_TEXTO: Final = {
         "asunto",
         "cierre_orfeo_at",
         "cierre_orfeo_motivo",
+        "cierre_orfeo_nota",
         "cierre_orfeo_por",
         "cierre_orfeo_por_email",
         "correccion_motivo",
