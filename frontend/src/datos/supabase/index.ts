@@ -17,6 +17,7 @@ import { esRol } from '../../dominio/roles';
 import type { RevisionCruce, TemaManual } from '../../dominio/cruces';
 import type { Requerimiento } from '../../dominio/requerimientos';
 import type { CierreOrfeoHecho, RevisionCierreOrfeo } from '../../dominio/cierre-orfeo';
+import type { SolicitudOrfeo, SolicitudOrfeoPedida } from '../../dominio/solicitud-orfeo';
 import type { Database, Json } from './tipos.generados';
 import { huellaArchivo } from '../../dominio/huella-archivo';
 import { fechaColombia } from '../../dominio/fechas';
@@ -263,6 +264,10 @@ export function errorPlanes(error: { message: string }): ErrorDatos {
 
 /** La base todavía no tiene una función nueva (script sin instalar): PGRST202 de la API o 42883 de PostgreSQL. */
 const FALTA_SCRIPT_70 = 'Falta ejecutar en Supabase el script supabase/70_cerrar_con_radicado_orfeo.sql';
+const FALTA_SCRIPT_71 = 'Falta ejecutar en Supabase el script supabase/71_conectar_con_orfeo.sql';
+/** La base todavía no tiene una tabla nueva (script sin instalar): 42P01 de PostgreSQL o PGRST205 de la API. */
+const faltaTabla = (e: { code?: string; message?: string }) =>
+  e.code === '42P01' || e.code === 'PGRST205' || /Could not find the table|relation .* does not exist/i.test(e.message ?? '');
 
 const esFuncionFaltante = (e: { code?: string; message?: string }) =>
   e.code === 'PGRST202' || e.code === '42883' || /Could not find the function/i.test(e.message ?? '');
@@ -1508,6 +1513,26 @@ export function datosSupabase(sb: ClienteSupabase): Datos {
           throw errorRequerimiento(error);
         }
         return data as unknown as CierreOrfeoHecho;
+      },
+      async solicitarRevisionOrfeo() {
+        const { data, error } = await sb.rpc('solicitar_revision_orfeo');
+        if (error) {
+          if (esFuncionFaltante(error)) throw new ErrorDatos('otro', FALTA_SCRIPT_71);
+          throw errorRequerimiento(error);
+        }
+        return data as unknown as SolicitudOrfeoPedida;
+      },
+      async ultimaSolicitudOrfeo() {
+        const { data, error } = await sb
+          .from('orfeo_solicitudes')
+          .select('*')
+          .order('id', { ascending: false })
+          .limit(1);
+        if (error) {
+          if (faltaTabla(error)) throw new ErrorDatos('otro', FALTA_SCRIPT_71);
+          throw errorRequerimiento(error);
+        }
+        return ((data ?? [])[0] as SolicitudOrfeo | undefined) ?? null;
       },
       async urlSoporte(path) {
         const registro = await registrarDescarga(sb, 'soportes', path);

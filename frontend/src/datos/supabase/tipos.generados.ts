@@ -617,6 +617,48 @@ export interface Database {
         };
         Relationships: [];
       };
+      orfeo_solicitudes: {
+        Row: {
+          id: number;
+          pedido_por: string | null;
+          pedido_por_email: string;
+          rol: string;
+          pedido_at: string;
+          estado: string;
+          iniciada_at: string | null;
+          terminada_at: string | null;
+          revisados: number | null;
+          cerrados: number | null;
+          nota: string | null;
+        };
+        Insert: {
+          id?: never;
+          pedido_por?: string | null;
+          pedido_por_email?: string;
+          rol: string;
+          pedido_at?: string;
+          estado?: string;
+          iniciada_at?: string | null;
+          terminada_at?: string | null;
+          revisados?: number | null;
+          cerrados?: number | null;
+          nota?: string | null;
+        };
+        Update: {
+          id?: never;
+          pedido_por?: string | null;
+          pedido_por_email?: string;
+          rol?: string;
+          pedido_at?: string;
+          estado?: string;
+          iniciada_at?: string | null;
+          terminada_at?: string | null;
+          revisados?: number | null;
+          cerrados?: number | null;
+          nota?: string | null;
+        };
+        Relationships: [];
+      };
       pm_acciones: {
         Row: {
           id: string;
@@ -1777,6 +1819,24 @@ export interface Database {
       sembrar_desde_historico: {
         Args: Record<PropertyKey, never>;
         Returns: number;
+      };
+      solicitar_revision_orfeo: {
+        Args: Record<PropertyKey, never>;
+        Returns: Json;
+      };
+      terminar_solicitud_orfeo: {
+        Args: {
+          p_id: number;
+          p_revisados: number;
+          p_cerrados: number;
+          p_nota: string;
+          p_estado: string;
+        };
+        Returns: Json;
+      };
+      tomar_solicitud_orfeo: {
+        Args: Record<PropertyKey, never>;
+        Returns: Json;
       };
       verificar_cadena_auditoria: {
         Args: Record<PropertyKey, never>;
