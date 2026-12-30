@@ -221,7 +221,8 @@ const leer = f => fs.readFileSync(path.join(RAIZ, f), 'utf8');
     for (const f of ['elegirAvisos', 'armarCorreo', 'armarCopiaCi', 'claveAviso', 'copiaValida', 'correosAdministradores', 'debeCorrer',
       'desdeFecha', 'destinatarios', 'hastaFecha', 'hoyColombia', 'porDependencia', 'titularDe', 'desdeVencidosCi', 'desdeLectura', 'diasVencido',
       'textoVencido', 'faltaRestriccion69', 'orfeoDe', 'excluidaDeCopiaCi', 'normalizarNombre', 'elegirRespondidos', 'desdeRespondidos',
-      'claveHistorico', 'textoRespondido', 'msDe', 'marcaLectura'])
+      'claveHistorico', 'textoRespondido', 'msDe', 'marcaLectura', 'armarResumenCi', 'esDiaResumen', 'proximoResumen', 'fechaResumen',
+      'faltaColumna72', 'inicioRespondidos', 'asuntoAscii'])
       assert.ok(new RegExp(`^(const|function) ${f}\\b`, 'm').test(unido), `falta ${f}`), ok();
     const m = require('module');
     if (typeof m.stripTypeScriptTypes === 'function') {
@@ -256,10 +257,12 @@ const leer = f => fs.readFileSync(path.join(RAIZ, f), 'utf8');
     const nada = R.planEnvio({ elegidos: el, aDependencias: false, copiaCi: '' });
     assert.ok(nada.grupos.size === 0 && nada.copia.length === 0 && /no hay correo del enlace/.test(nada.nota)); ok();
     // false y hoy nada a 2 hábiles exactos: nada, con nota
-    // (script 69: el vencido mar3 ya se informó a Control Interno, así que tampoco hay vencidos nuevos)
-    const yaCi = new Set([R.claveAviso('mar3', 'copia_ci_vencido', '2026-11-03')]);
-    const vacia = R.planEnvio({ elegidos: elegir('2026-11-04', [req('mar3', '2026-11-03')], yaCi), aDependencias: false, copiaCi: 'enlace.ci@cali.gov.co' });
-    assert.ok(vacia.grupos.size === 0 && vacia.copia.length === 0 && vacia.copiaVencido.length === 0 && /exactamente 2 días hábiles/.test(vacia.nota)); ok();
+    // (script 72: hoy no toca el resumen de cada 5 días, así que el vencido mar3 no va; la nota lo dice)
+    const vacia = R.planEnvio({ elegidos: elegir('2026-11-04', [req('mar3', '2026-11-03')]), aDependencias: false, copiaCi: 'enlace.ci@cali.gov.co', resumen: false });
+    assert.ok(vacia.grupos.size === 0 && vacia.copia.length === 0 && vacia.copiaVencido.length === 0 && /exactamente 2 días hábiles/.test(vacia.nota) && /no toca el resumen/.test(vacia.nota)); ok();
+    // Día de resumen sin nada: la nota también lo dice
+    const vacia2 = R.planEnvio({ elegidos: elegir('2026-11-04', []), aDependencias: false, copiaCi: 'enlace.ci@cali.gov.co', resumen: true });
+    assert.ok(vacia2.copiaVencido.length === 0 && /exactamente 2 días hábiles/.test(vacia2.nota) && /resumen/.test(vacia2.nota)); ok();
     // true y sin copia: grupos sí, copia no, sin nota
     const sinCopia = R.planEnvio({ elegidos: el, aDependencias: true, copiaCi: '' });
     assert.deepStrictEqual([sinCopia.grupos.size, sinCopia.copia.length, sinCopia.nota], [2, 0, '']); ok();
@@ -272,7 +275,7 @@ const leer = f => fs.readFileSync(path.join(RAIZ, f), 'utf8');
     assert.ok(c2.texto.includes('A cada dependencia se le envió el aviso') && !c2.texto.includes('solo a usted')); ok();
     // La función usa la regla y no arma grupos de dependencia por fuera de planEnvio para enviar
     const f = leer('supabase/functions/avisos-requerimientos/index.ts');
-    assert.ok(f.includes('enviarADependencias(cfg)') && f.includes('planEnvio({ elegidos, aDependencias, copiaCi, respondidos })') && f.includes('const grupos = plan.grupos;')); ok();
+    assert.ok(f.includes('enviarADependencias(cfg)') && f.includes('planEnvio({ elegidos, aDependencias, copiaCi, respondidos, resumen: esResumen })') && f.includes('const grupos = plan.grupos;')); ok();
     assert.ok(f.includes('faltaColumna68(eCfg)') && f.includes('a_dependencias: aDependencias')); ok();
     // El script 68
     const s68 = leer('supabase/68_avisos_solo_control_interno.sql');
@@ -326,11 +329,11 @@ const leer = f => fs.readFileSync(path.join(RAIZ, f), 'utf8');
     assert.deepStrictEqual(r.copiaCiVencido.map(x => x.id), ['d01', 'd04', 'd07', 'sinDep', 'd21', 'd22', 'd23', 'd25', 'd28']); ok(); // del más antiguo al más reciente
     assert.ok(!r.copiaCiVencido.some(x => x.id === 'nov27' || x.id === 'hoy30' || x.id === 'cerrado')); ok();
     assert.deepStrictEqual(ids(r.copiaCi), ['ene4']); ok(); // la parte de 2 hábiles sigue igual (30-dic → 4-ene: 31 y 4)
-    // Cada vencido una sola vez por fecha límite: con su reserva, no vuelve; con otra fecha límite (corregida), sí
+    // Script 72 (resumen cada 5 días): una reserva vieja 'copia_ci_vencido' (del 69) YA NO impide que el vencido vuelva a
+    // salir: en cada resumen van todos los que sigan abiertos sin respuesta
     const ya = new Set(DIC.map(d => R.claveAviso('d' + d, 'copia_ci_vencido', '2026-12-' + d)));
-    assert.deepStrictEqual(elegir('2026-12-30', L, ya).copiaCiVencido.map(x => x.id), ['sinDep']); ok();
-    assert.deepStrictEqual(elegir('2026-12-31', [req('d28', '2026-12-28')], ya).copiaCiVencido, []); ok();
-    assert.deepStrictEqual(elegir('2026-12-31', [req('d28', '2026-12-29')], ya).copiaCiVencido.map(x => x.id), ['d28']); ok();
+    assert.deepStrictEqual(elegir('2026-12-30', L, ya).copiaCiVencido.map(x => x.id), ['d01', 'd04', 'd07', 'sinDep', 'd21', 'd22', 'd23', 'd25', 'd28']); ok();
+    assert.deepStrictEqual(elegir('2026-12-31', [req('d28', '2026-12-28')], ya).copiaCiVencido.map(x => x.id), ['d28']); ok();
     // La reserva de la copia de 2 hábiles (copia_ci) no impide la de vencido (otro tipo)
     assert.deepStrictEqual(elegir('2026-12-30', [req('d28', '2026-12-28')], new Set([R.claveAviso('d28', 'copia_ci', '2026-12-28')])).copiaCiVencido.map(x => x.id), ['d28']); ok();
     // El 4-ene-2027 entra uno que venció el 29-dic (y no uno del 23-dic, fuera de la ventana)
@@ -365,7 +368,7 @@ const leer = f => fs.readFileSync(path.join(RAIZ, f), 'utf8');
     assert.ok(c.texto.indexOf('1 dic 2026; vencido') < c.texto.indexOf('28 dic 2026; vencido')); ok(); // del más antiguo al más reciente
     assert.ok(c.texto.indexOf('Departamento Dos') < c.texto.indexOf('Secretaría Uno') && c.texto.indexOf('Secretaría Uno') < c.texto.indexOf('Sin dependencia')); ok();
     assert.ok(c.texto.includes('solo a usted') && !c.texto.includes('A cada dependencia se le envió')); ok(); // dependencias apagadas
-    assert.ok(c.texto.includes('Cada vencido se le informa una sola vez')); ok();
+    assert.ok(c.texto.includes('Cada vencido se le informa una sola vez')); ok(); // texto del correo de antes del 72 (resumen false)
     assert.ok(c.html.includes('Vencidos sin respuesta') && c.html.includes('vencido hace 19 días hábiles')); ok();
     // Solo vencidos: otro asunto, también corto y sin tildes
     const sv = R.armarCopiaCi({ requerimientos: [], vencidos: [req('d28', '2026-12-28')], dependencias: deps, entes, sitio: '', hoy: '2026-12-30', aDependencias: false });
@@ -383,10 +386,10 @@ const leer = f => fs.readFileSync(path.join(RAIZ, f), 'utf8');
     assert.ok(R.faltaRestriccion69({ code: '23514', message: 'new row for relation "req_avisos" violates check constraint "req_avisos_tipo_check"' })); ok();
     assert.ok(!R.faltaRestriccion69(null) && !R.faltaRestriccion69({ code: '42501', message: 'permission denied' })); ok();
 
-    // La función: lee desde desdeLectura, reserva los vencidos con su tipo y no los envía sin reservarlos
+    // La función: lee desde desdeLectura; desde el 72 ya NO reserva los vencidos (van en cada resumen mientras sigan abiertos)
     const f = leer('supabase/functions/avisos-requerimientos/index.ts');
     assert.ok((f.match(/gte\('fecha_limite', desdeLectura\(hoy\)\)/g) || []).length === 2 && !/desdeFecha\(hoy\)/.test(f)); ok();
-    assert.ok(f.includes("filasDe(plan.copiaVencido, 'copia_ci_vencido')") && f.includes('faltaRestriccion69(eRes)') && f.includes('restriccion_69: restriccion69')); ok();
+    assert.ok(!f.includes('filasDe(plan.copiaVencido') && !/reservar\([^)]*copia_ci_vencido/.test(f) && !f.includes('faltaRestriccion69(') && f.includes('const vencidos = plan.copiaVencido')); ok();
 
     // La tarea del 67 a las 8:00 a. m. de Colombia (13:00 UTC), de lunes a viernes, siempre creada apagada
     const codigo67 = leer('supabase/67_programar_avisos_requerimientos.sql').replace(/--.*$/gm, '');
@@ -599,14 +602,119 @@ const leer = f => fs.readFileSync(path.join(RAIZ, f), 'utf8');
     }
     // La función: lee la auditoría desde el último envío (leído ANTES de actualizarlo), la respuesta lo cuenta y no avanza si falla
     const f = leer('supabase/functions/avisos-requerimientos/index.ts');
-    assert.ok(f.includes("select('avisos_req_activo, avisos_req_copia_ci, avisos_req_ultimo, avisos_req_a_dependencias')")); ok();
-    assert.ok(f.includes("select('avisos_req_activo, avisos_req_copia_ci, avisos_req_ultimo').eq('id', 1)")); ok();
+    // Script 72: la configuración se lee con las 5 columnas y, si falta la del 68 o la del 72, sin ella
+    assert.ok(f.includes("const columnas = ['avisos_req_activo', 'avisos_req_copia_ci', 'avisos_req_ultimo', 'avisos_req_a_dependencias', 'avisos_req_ultimo_resumen'];")); ok();
+    assert.ok(f.includes("from('config').select(columnas.join(', ')).eq('id', 1)") && f.includes('faltaColumna68(eCfg)') && f.includes('faltaColumna72(eCfg)')); ok();
     assert.ok(f.includes('desdeRespondidos(hoy, cfg?.avisos_req_ultimo ?? null)') && f.indexOf('desdeRespondidos(hoy,') < f.indexOf("from('config').update(")); ok();
     assert.ok(f.includes(".eq('tabla', 'requerimientos').in('accion', ['UPDATE', 'DELETE']).gt('created_at', desdeResp).lte('created_at', marca)")); ok();
     assert.ok(f.includes("select('id, radicado, hist_key, asunto, fecha_limite, ente_id, dependencia_id, estado, orfeo_salida, fecha_cierre')")); ok();
-    assert.ok(f.includes('copia_ci_respondidos: plan.copiaRespondidos.length') && f.includes('resultado.copiaCiRespondidos = respondidosCi.length')); ok();
+    assert.ok(f.includes('copia_ci_respondidos: copiaCi ? respondidos.length : 0') && f.includes('resultado.copiaCiRespondidos = respondidosCi.length')); ok();
     assert.ok(f.includes('...(avanzarUltimo ? { avisos_req_ultimo: marcaUltimo } : {})') && f.includes('if (respondidosCi.length) avanzarUltimo = false;')); ok();
     assert.ok(f.includes('respondidos: respondidosCi, dependencias: depN')); ok();
+  }
+
+  // --- 13. Script 72 (decisión de Erika del 30-dic-2026): resumen a Control Interno CADA 5 DÍAS. Valores inventados.
+  {
+    // ¿Toca el resumen? Sin resumen anterior: sí. Con resumen anterior: a los 5 días calendario o después
+    assert.strictEqual(R.DIAS_RESUMEN, 5); ok();
+    for (const v of [null, undefined, '', 'basura', '2026-13-45'])
+      assert.strictEqual(R.esDiaResumen('2026-12-30', v), true, String(v)), ok();
+    assert.strictEqual(R.esDiaResumen('2026-12-30', '2026-12-30'), false); ok(); // nunca dos el mismo día
+    assert.strictEqual(R.esDiaResumen('2027-01-01', '2026-12-28'), false); ok(); // 4 días
+    assert.strictEqual(R.esDiaResumen('2027-01-02', '2026-12-28'), true); ok(); // 5 días exactos
+    assert.strictEqual(R.esDiaResumen('2027-01-04', '2026-12-28'), true); ok(); // ya pasaron (no hubo tarea el fin de semana)
+    assert.strictEqual(R.esDiaResumen('2026-12-30T08:00:00', '2026-12-25T23:59:59+00:00'), true); ok(); // se toma solo la fecha
+    // Próximo resumen: el 5.º día; si no es hábil, el siguiente día hábil (festivos de Colombia)
+    assert.strictEqual(R.proximoResumen('2026-12-30', '2026-12-30'), '2027-01-04'); ok(); // 4-ene: el 1-ene festivo y el fin de semana no
+    assert.strictEqual(R.proximoResumen('2026-12-02', '2026-12-02'), '2026-12-07'); ok(); // lunes 7 (hábil)
+    assert.strictEqual(R.proximoResumen('2026-12-03', '2026-12-03'), '2026-12-09'); ok(); // 5.º = 8-dic, festivo → 9-dic
+    assert.strictEqual(R.proximoResumen('2026-12-30', ''), '2026-12-30'); ok(); // sin resumen anterior: hoy
+    assert.strictEqual(R.proximoResumen('2027-01-09', '2026-12-28'), '2027-01-12'); ok(); // sábado; el lunes 11 es festivo (Reyes, Ley 51 de 1983) → martes 12
+    // Recorrido de 6 años: el próximo siempre es hábil, nunca antes de hoy y nunca antes de los 5 días
+    for (let d = new Date(Date.UTC(2025, 0, 1)); d.getUTCFullYear() <= 2030; d.setUTCDate(d.getUTCDate() + 1)) {
+      const h = d.toISOString().slice(0, 10), p = R.proximoResumen(h, h);
+      assert.ok(R.esHabil(p) && p >= R.masDias(h, 5) && R.esDiaResumen(p, h) && p <= R.masDias(h, 12), h + ' → ' + p);
+    }
+    ok();
+    // Error de la columna del 72 sin ejecutar
+    assert.ok(R.faltaColumna72({ code: '42703', message: 'column config.avisos_req_ultimo_resumen does not exist' })); ok();
+    assert.ok(!R.faltaColumna72({ code: '42703', message: 'column config.avisos_req_a_dependencias does not exist' }) && !R.faltaColumna72(null)); ok();
+    // Inicio de los respondidos: el menor entre la ventana de hoy y la del resumen anterior
+    assert.strictEqual(R.inicioRespondidos('2027-01-04', '2026-12-30'), '2026-12-01'); ok();
+    assert.strictEqual(R.inicioRespondidos('2027-01-04', ''), '2026-12-28'); ok();
+    assert.strictEqual(R.inicioRespondidos('2026-12-30', '2026-12-25'), '2026-12-01'); ok();
+    // Un vencido del 15-dic que salió en el resumen del 30-dic y se respondió el 31-dic sale en el resumen del 4-ene
+    const deps = new Map([[10, { nombre: 'Secretaría Uno' }], [99, { nombre: 'Oficina de la Secretaría Privada y Despacho del Alcalde' }]]);
+    const aud = [{ id: 1, registro_id: 'v15', accion: 'UPDATE', cambios: { estado: { de: 'abierto', a: 'cerrado' } }, created_at: '2026-12-31T15:00:00+00:00' },
+      { id: 2, registro_id: 'priv', accion: 'UPDATE', cambios: { estado: { de: 'abierto', a: 'cerrado' } }, created_at: '2026-12-31T15:01:00+00:00' }];
+    const act = new Map([['v15', { ...req('v15', '2026-12-15'), estado: 'cerrado', orfeo_salida: '2026999911112222', fecha_cierre: '2026-12-31' }],
+      ['priv', { ...req('priv', '2026-12-16', { dependencia_id: 99 }), estado: 'cerrado', orfeo_salida: '2026999933334444', fecha_cierre: '2026-12-31' }]]);
+    const base = { hoy: '2027-01-04', desde: '2026-12-30T13:00:00.000Z', auditoria: aud, actuales: act, historico: [], dependencias: deps };
+    assert.deepStrictEqual(R.elegirRespondidos({ ...base, inicio: R.inicioRespondidos('2027-01-04', '2026-12-30') }).map(x => x.id), ['v15']); ok(); // la Privada no
+    assert.deepStrictEqual(R.elegirRespondidos(base).map(x => x.id), []); ok(); // sin el inicio del 72 se perdería
+    // Un respondido ya informado en el resumen anterior no se repite: la auditoría se lee desde el último resumen
+    assert.deepStrictEqual(R.elegirRespondidos({ ...base, desde: '2026-12-31T15:00:00.000Z', inicio: '2026-12-01' }).map(x => x.id), []); ok();
+
+    // planEnvio: sin resumen, solo lo de 2 días hábiles; con resumen, también vencidos y respondidos
+    const L = [req('ene4', '2027-01-04'), req('d28', '2026-12-28'), req('d01', '2026-12-01'), req('priv', '2026-12-22', { dependencia_id: 99 })];
+    const el = R.elegirAvisos({ hoy: '2026-12-30', requerimientos: L, enviados: new Set(), dependencias: deps });
+    assert.deepStrictEqual(ids(el.copiaCiVencido), ['d01', 'd28']); ok(); // la Privada nunca
+    const resp = [{ ...req('x', '2026-12-10'), respuesta: '2026', fecha_respuesta: '2026-12-29' }];
+    const no = R.planEnvio({ elegidos: el, aDependencias: false, copiaCi: 'enlace.ci@cali.gov.co', respondidos: resp, resumen: false });
+    assert.deepStrictEqual([ids(no.copia), no.copiaVencido.length, no.copiaRespondidos.length, no.nota], [['ene4'], 0, 0, '']); ok();
+    const si = R.planEnvio({ elegidos: el, aDependencias: false, copiaCi: 'enlace.ci@cali.gov.co', respondidos: resp, resumen: true });
+    assert.deepStrictEqual([ids(si.copia), ids(si.copiaVencido), si.copiaRespondidos.length], [['ene4'], ['d01', 'd28'], 1]); ok();
+    const soloResumen = R.planEnvio({ elegidos: R.elegirAvisos({ hoy: '2026-12-30', requerimientos: [req('d28', '2026-12-28')], enviados: new Set() }),
+      aDependencias: false, copiaCi: 'enlace.ci@cali.gov.co', resumen: false });
+    assert.ok(soloResumen.copiaVencido.length === 0 && /no toca el resumen/.test(soloResumen.nota)); ok();
+
+    // El correo del resumen
+    const entes = new Map([[1, 'Contraloría Inventada']]);
+    const comun = { dependencias: deps, entes, sitio: 'https://ejemplo.test/v3/', hoy: '2026-12-30', aDependencias: false, resumen: true, proximo: '2027-01-04' };
+    const ambos = R.armarCopiaCi({ ...comun, requerimientos: [req('ene4', '2027-01-04')], vencidos: [req('d28', '2026-12-28'), req('d01', '2026-12-01')], respondidos: resp });
+    assert.strictEqual(ambos.asunto, 'Resumen cada 5 dias: requerimientos por vencer, vencidos y respondidos'); ok(); // un solo correo con todo
+    assert.strictEqual(ambos.n, 4); ok();
+    assert.ok(ambos.texto.includes('Este es el resumen que la aplicación le envía cada 5 días, con corte al 30 dic 2026')); ok();
+    assert.ok(ambos.texto.includes('vencidos que siguen sin respuesta registrada (2)') && ambos.texto.includes('aparecen en cada resumen mientras no tengan respuesta')); ok();
+    assert.ok(ambos.texto.includes('se respondieron desde el resumen anterior (1)') && ambos.texto.includes('los que vencen dentro de 2 días hábiles (1)')); ok();
+    assert.ok(ambos.texto.includes('El próximo resumen saldrá el 4 ene 2027.')); ok();
+    assert.ok(ambos.texto.includes('Secretaría Uno · Vencen en 2 días hábiles (1)') && ambos.texto.includes('Secretaría Uno · Vencidos sin respuesta (2)') && ambos.texto.includes('Secretaría Uno · Ya respondidos (1)')); ok();
+    const filasResumen = ambos.texto.split('\n').filter(l => l.startsWith('- '));
+    assert.ok(filasResumen.length === 4 && filasResumen.every(l => / ORFEO[ :]/.test(l))); ok(); // ORFEO en cada fila
+    assert.ok(ambos.texto.indexOf('1 dic 2026; vencido') < ambos.texto.indexOf('28 dic 2026; vencido')); ok();
+    assert.ok(ambos.texto.includes('solo a usted') && !ambos.texto.includes('Cada vencido se le informa una sola vez') && !ambos.texto.includes('Privada')); ok();
+    const sinResp = R.armarCopiaCi({ ...comun, requerimientos: [], vencidos: [req('d28', '2026-12-28')], respondidos: [] });
+    assert.ok(sinResp.asunto === 'Resumen cada 5 dias: requerimientos vencidos' && sinResp.texto.includes('Desde el resumen anterior no se registraron respuestas')); ok();
+    const sinVenc = R.armarCopiaCi({ ...comun, requerimientos: [], vencidos: [], respondidos: resp });
+    assert.ok(sinVenc.asunto === 'Resumen cada 5 dias: requerimientos respondidos' && sinVenc.texto.includes('No hay requerimientos vencidos sin respuesta')); ok();
+    // Día de resumen pero solo hay de 2 días hábiles: el correo de antes (no es resumen)
+    const solo2 = R.armarCopiaCi({ ...comun, requerimientos: [req('ene4', '2027-01-04')], vencidos: [], respondidos: [] });
+    assert.strictEqual(solo2.asunto, 'Copia: requerimientos que vencen en 2 dias habiles'); ok();
+    // resumen false: el mismo correo de antes del 72 (las huellas de la sección 12 lo comprueban también)
+    assert.strictEqual(R.armarCopiaCi({ ...comun, resumen: false, requerimientos: [], vencidos: [req('d28', '2026-12-28')] }).asunto, 'Copia: requerimientos vencidos sin respuesta'); ok();
+
+    // ASUNTOS SOLO ASCII (incidente del 30-dic-2026): todas las combinaciones de partes, con y sin resumen, y el de las dependencias
+    assert.ok(R.asuntoAscii('Copia: requerimientos que vencen en 2 dias habiles')); ok();
+    for (const malo of ['Copia: días hábiles', 'Resumen · vencidos', '', null, 'tab\taqui', 'ñ'])
+      assert.strictEqual(R.asuntoAscii(malo), false, String(malo)), ok();
+    const asuntos = [];
+    for (const resumen of [false, true])
+      for (const a of [0, 1]) for (const v of [0, 1]) for (const rr of [0, 1]) {
+        if (!a && !v && !rr) continue;
+        asuntos.push(R.armarCopiaCi({ ...comun, resumen, requerimientos: a ? [req('ene4', '2027-01-04')] : [], vencidos: v ? [req('d28', '2026-12-28')] : [], respondidos: rr ? resp : [] }).asunto);
+      }
+    asuntos.push(R.armarCorreo({ dependencia: 'Secretaría Uno', titular: null, sinTitular: true, previo: [req('ene4', '2027-01-04')], vencido: [], entes, sitio: '', hoy: '2026-12-30' }).asunto);
+    for (const a of asuntos) assert.ok(R.asuntoAscii(a) && a.length <= 75, 'asunto no ASCII o largo: ' + a), ok();
+    assert.ok(new Set(asuntos).size >= 8); ok(); // se probaron asuntos distintos
+
+    // La función usa las reglas del 72
+    const f = leer('supabase/functions/avisos-requerimientos/index.ts');
+    assert.ok(f.includes('const esResumen = columna72 && esDiaResumen(hoy, ultimoResumen);')); ok();
+    assert.ok(f.includes('if (esResumen || vistaPrevia) try {') && f.includes('inicio: inicioRespondidos(hoy, ultimoResumen)')); ok();
+    assert.ok(f.includes('resumen: esResumen, proximo: proximoTrasEnviar') && f.includes('...(resumenEnviado ? { avisos_req_ultimo_resumen: hoy } : {})')); ok();
+    assert.ok(f.includes('resumenEnviado = esResumen && (vencidos.length > 0 || respondidosCi.length > 0);')); ok();
+    assert.ok(f.includes('let avanzarUltimo = esResumen && !!copiaCi && !errorRespondidos')); ok();
+    assert.ok(f.includes('dia_resumen: columna72 && esResumen && debeCorrer(hoy), proximo_resumen: proximo')); ok();
   }
 
   console.log(`OK: ${n} verificaciones del aviso de vencimiento de requerimientos`);

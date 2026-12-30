@@ -152,6 +152,13 @@ campo de `hist_key` (puede traer dos separados por « - »). Si se respondió co
 `consultas/lectura_previa_70.sql`; reversa: `consultas/deshacer_70.sql`. Va en el 00. Detalle en
 [docs/backend/SCRIPT_70.md](../docs/backend/SCRIPT_70.md). Sin ejecutar.
 
+El 72 (decisión de Erika del 30-dic-2026): la copia al enlace de Control Interno deja de mandar a diario los vencidos sin
+respuesta y los «Ya respondidos»: van en UN resumen cada 5 días calendario desde el último resumen enviado (si ese día no es
+hábil, el siguiente día hábil); lo que vence en 2 días hábiles sigue saliendo el día que toca, en el mismo correo si coincide.
+Agrega `config.avisos_req_ultimo_resumen` (date, vacía). No cambia datos. Requiere el 66 y el 68. Sin «drop»: va con el
+conector. Lectura previa: `consultas/lectura_previa_72.sql`; reversa: `consultas/deshacer_72.sql`. Va en el 00. Detalle en
+[docs/backend/SCRIPT_72.md](../docs/backend/SCRIPT_72.md). Sin ejecutar.
+
 Instalar como está producción, sin el 24 (el 37 va: se ejecutó en producción el 27-dic-2026): `node scripts/generar-instalador.mjs --como-produccion`.
 
 Cómo se ejecutan (regla de las instrucciones del proyecto): primero en `control-entes-prueba`, después en

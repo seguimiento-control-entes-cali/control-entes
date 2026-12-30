@@ -4,10 +4,77 @@ import { datosDemo } from '../src/datos/demo';
 import {
   textoAvisosRequerimientosGuardado,
   textoDestinoAvisoRequerimientos,
+  textoResumenCincoDias,
   tieneAvisosADependencias,
   tieneAvisosRequerimientos,
-  validarCopiaControlInterno
+  validarCopiaControlInterno,
+  type VistaPreviaAvisosRequerimientos
 } from '../src/dominio/configuracion';
+
+// Script 72 (resumen cada 5 días a Control Interno, Erika 30-dic-2026): la vista previa dice si hoy sale y cuándo el próximo
+describe('aviso de requerimientos · resumen cada 5 días (script 72)', () => {
+  const base: VistaPreviaAvisosRequerimientos = {
+    hoy: '2026-12-31',
+    dia_habil: true,
+    activo: true,
+    copia_ci: 'enlace.ci@cali.gov.co',
+    copia_ci_requerimientos: 0,
+    administradores: [],
+    sin_dependencia: 0,
+    dependencias: []
+  };
+  it('función anterior al 72: no dice nada', () => {
+    expect(textoResumenCincoDias(base)).toBeNull();
+  });
+  it('sin la columna del 72: lo avisa', () => {
+    expect(textoResumenCincoDias({ ...base, columna_72: false })).toContain('script 72');
+  });
+  it('hoy no toca: da la fecha del próximo y lo que llevaría', () => {
+    expect(
+      textoResumenCincoDias({
+        ...base,
+        columna_72: true,
+        dia_resumen: false,
+        proximo_resumen: '2027-01-04',
+        ultimo_resumen: '2026-12-30',
+        copia_ci_vencidos: 8,
+        copia_ci_respondidos: 2
+      })
+    ).toBe(
+      'Hoy no sale el resumen de cada 5 días. El próximo sale el 4/01/2027 (hoy llevaría 8 vencidos sin respuesta y 2 ya respondidos). El último salió el 30/12/2026.'
+    );
+  });
+  it('hoy toca y nunca hubo uno', () => {
+    expect(
+      textoResumenCincoDias({
+        ...base,
+        columna_72: true,
+        dia_resumen: true,
+        proximo_resumen: '2026-12-31',
+        ultimo_resumen: '',
+        copia_ci_vencidos: 3
+      })
+    ).toBe(
+      'Hoy sale el resumen de cada 5 días a Control Interno (3 vencidos sin respuesta y 0 ya respondidos). Todavía no ha salido ninguno.'
+    );
+  });
+  // Validación del PR #291: un día de resumen sin nada que contar NO sale (index.ts: resumenEnviado solo con contenido)
+  it('hoy toca pero no hay nada que contar: dice que no sale y se intenta el siguiente día hábil', () => {
+    const t = textoResumenCincoDias({
+      ...base,
+      columna_72: true,
+      dia_resumen: true,
+      proximo_resumen: '2026-12-31',
+      ultimo_resumen: '2026-12-24',
+      copia_ci_vencidos: 0,
+      copia_ci_respondidos: 0
+    });
+    expect(t).toBe(
+      'Hoy toca el resumen de cada 5 días, pero no hay vencidos sin respuesta ni ya respondidos: no sale y se intenta el siguiente día hábil. El último salió el 24/12/2026.'
+    );
+    expect(t).not.toContain('Hoy sale');
+  });
+});
 
 describe('aviso de vencimiento de requerimientos · Configuración', () => {
   it('el correo del enlace de Control Interno es vacío o uno solo @cali.gov.co', () => {
