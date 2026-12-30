@@ -57,6 +57,8 @@ Orden recomendado: 69 antes de desplegar la función (si se despliega antes, los
 
 Decisión de Erika (29-dic-2026 noche, «la oficina privada no la envíes»): la copia a Control Interno (por vencer y vencidos) nunca trae los requerimientos de la Oficina de la Secretaría Privada y Despacho del Alcalde (por nombre normalizado, `excluidaDeCopiaCi` en reglas.js; no se reservan en req_avisos); cada fila lleva además el número de ORFEO (`orfeoDe`). Sin script SQL nuevo: solo la función.
 
+Pedido de Erika (29-dic-2026 noche, «informa que estos ya tienen respuesta con su respectivo radicado de respuesta»): la copia a Control Interno trae también, por dependencia, «Ya respondidos»: requerimientos con fecha límite en la ventana de los vencidos que recibieron respuesta desde el último envío (`config.avisos_req_ultimo`), con su radicado de respuesta (`orfeo_salida` si se cerró en la app; `orfeo_respuesta` del histórico si la carga del Excel lo retiró). El momento se lee de `audit_log` (timestamptz), no de `fecha_cierre` (un `date` que escribe la persona). Sin script SQL ni reservas; si el correo falla, el último envío no avanza. Sin respondidos, el correo no cambia.
+
 ## Pruebas
 
 - `tests/avisos-requerimientos.test.cjs` §10: ventana del mes, días hábiles y calendario contados a mano (8 y 25-dic

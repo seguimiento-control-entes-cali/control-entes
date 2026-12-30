@@ -28,6 +28,17 @@
 //     id, porque los id pueden diferir entre bases (excluidaDeCopiaCi). No entran ni se reservan en req_avisos. Los avisos a
 //     las dependencias no cambian.
 //   * Cada fila del correo lleva el número de ORFEO de entrada (pedido de Erika del 29-dic-2026; orfeoDe, abajo).
+//   * «Ya respondidos» (pedido de Erika del 29-dic-2026 noche: informar «los que ya tienen respuesta con su respectivo
+//     radicado de respuesta»): la misma copia trae, por dependencia, los requerimientos con fecha límite en la ventana de los
+//     vencidos (desdeVencidosCi(hoy) .. hoy) que RECIBIERON RESPUESTA desde el último envío (config.avisos_req_ultimo; si
+//     está vacío, desde las 00:00 de Colombia del inicio de la ventana). El momento de la respuesta NO sale de fecha_cierre
+//     (es un date que escribe la persona y puede ser anterior al día en que se registra, 01_schema.sql:100 y :295) sino de
+//     la auditoría (audit_log.created_at, timestamptz, comparable con avisos_req_ultimo): (a) cerrado en la app = UPDATE con
+//     cambios.estado.a = 'cerrado' y la fila sigue cerrada; radicado de respuesta = orfeo_salida, fecha = fecha_cierre;
+//     (b) respondido en el Excel = DELETE de un requerimiento abierto (16_carga_excel.sql:78-94 borra los abiertos que el
+//     Excel ya no trae abiertos) cuyo hist_key coincide con una fila del histórico respondida; radicado = orfeo_respuesta,
+//     fecha = fecha_respuesta. Sin tabla nueva ni script SQL: cada respondido se informa una sola vez porque el último envío
+//     avanza en cada ejecución (y NO avanza si falla el correo que llevaba respondidos; ver index.ts). La Privada queda fuera.
 //   * Nunca dos veces el mismo requerimiento con el mismo tipo y la misma fecha límite. Si la fecha límite cambia
 //     (corrección del Super administrador, script 62), se avisa de nuevo con la fecha nueva.
 // El calendario (festivos de Colombia, incluida la Ley 2578 de 2026) es COPIA del de avisos-planes/reglas.js: la
@@ -188,6 +199,68 @@ export const enviarADependencias = cfg => !!cfg && cfg.avisos_req_a_dependencias
 export const faltaColumna68 = error =>
   !!error && /avisos_req_a_dependencias/.test(`${error.message || ''} ${error.details || ''} ${error.hint || ''}`);
 
+/* ----- «Ya respondidos» (pedido de Erika del 29-dic-2026 noche) ----- */
+/* Oportunidades del histórico que cuentan como «respondido» (03_historico.sql:23-25) */
+export const RESPONDIDA_EXCEL = ['A tiempo', 'Tardía', 'Respondida (sin fecha para medir)'];
+/* Milisegundos de un timestamptz de PostgREST («2026-12-29T17:33:00.123456+00:00»): se recortan los microsegundos */
+export const msDe = s => (s ? Date.parse(String(s).replace(/(\.\d{3})\d+/, '$1')) : NaN);
+/* Hasta qué momento se leen las respuestas en cada ejecución (será el nuevo avisos_req_ultimo): la hora de la función MENOS
+   un margen de 5 minutos (validación del PR #285). audit_log.created_at es la hora en que el disparador empezó
+   (01_schema.sql:187, clock_timestamp()), no la del commit: una transacción que todavía no terminó cuando la función lee
+   (p. ej. la carga del Excel) deja filas con created_at ANTERIOR a la hora de lectura que no se ven; sin margen, la
+   siguiente ejecución leería solo después de esa hora y esos respondidos se perderían. El margen cubre también la
+   diferencia de reloj entre la función y la base. Lo de los últimos 5 minutos sale en la ejecución siguiente. */
+export const MARGEN_LECTURA_MS = 5 * 60 * 1000;
+export const marcaLectura = ahoraMs => new Date(ahoraMs - MARGEN_LECTURA_MS).toISOString();
+/* Desde qué momento (ISO UTC) se buscan respuestas: el último envío (config.avisos_req_ultimo) o, si no hay (o no se
+   entiende), las 00:00 de Colombia (05:00 UTC) del inicio de la ventana de vencidos de la copia. */
+export const desdeRespondidos = (hoy, ultimo) => {
+  const u = msDe(ultimo);
+  return Number.isFinite(u) ? new Date(u).toISOString() : `${desdeVencidosCi(hoy)}T05:00:00.000Z`;
+};
+/* Llave del histórico, armada igual que hist_key (16_carga_excel.sql:81: vigencia|orfeo_entrada|radicacion_ente|organismo) */
+export const claveHistorico = h =>
+  `${h.vigencia}|${h.orfeo_entrada == null ? '' : h.orfeo_entrada}|${h.radicacion_ente == null ? '' : h.radicacion_ente}|${h.organismo}`;
+const respondidaEnExcel = h => RESPONDIDA_EXCEL.includes(h.oportunidad);
+
+/**
+ * Los «Ya respondidos» de la copia a Control Interno.
+ * @param {{hoy: string, desde: string, auditoria: object[], actuales: Map, historico: object[], dependencias?: Map}} p
+ *   auditoria: filas de audit_log de la tabla requerimientos (id, registro_id, accion, payload, cambios, created_at) desde `desde`;
+ *   actuales: Map id (texto) → fila ACTUAL de requerimientos (los cerrados en la app: sigue cerrado, orfeo_salida, fecha_cierre);
+ *   historico: filas de historico_requerimientos (vigencia, orfeo_entrada, radicacion_ente, organismo, orfeo_respuesta,
+ *   fecha_respuesta, oportunidad).
+ * @returns {object[]} filas con respuesta, fecha_respuesta y origen ('app' o 'excel'), de la fecha límite más antigua a la
+ *   más reciente; una sola vez por requerimiento.
+ */
+export function elegirRespondidos({ hoy, desde, auditoria, actuales, historico, dependencias = new Map() }) {
+  const ini = desdeVencidosCi(hoy), piso = msDe(desde);
+  const hist = new Map();
+  for (const h of historico || []) if (respondidaEnExcel(h)) hist.set(claveHistorico(h), h);
+  const orden = [...(auditoria || [])].sort((a, b) => msDe(a.created_at) - msDe(b.created_at) || Number(a.id || 0) - Number(b.id || 0));
+  const out = [], vistos = new Set();
+  for (const a of orden) {
+    if (Number.isFinite(piso) && !(msDe(a.created_at) > piso)) continue;
+    let r = null;
+    const cambio = a.cambios && a.cambios.estado;
+    if (a.accion === 'UPDATE' && cambio && cambio.a === 'cerrado') {
+      const x = actuales.get(String(a.registro_id));
+      if (x && x.estado === 'cerrado') r = { ...x, respuesta: x.orfeo_salida, fecha_respuesta: x.fecha_cierre, origen: 'app' };
+    } else if (a.accion === 'DELETE' && a.payload && a.payload.estado === 'abierto' && a.payload.hist_key) {
+      const h = hist.get(a.payload.hist_key), p = a.payload;
+      if (h) r = { id: p.id, radicado: p.radicado, hist_key: p.hist_key, asunto: p.asunto, fecha_limite: p.fecha_limite, ente_id: p.ente_id,
+        dependencia_id: p.dependencia_id, respuesta: h.orfeo_respuesta, fecha_respuesta: h.fecha_respuesta, origen: 'excel' };
+    }
+    if (!r) continue;
+    const id = String(r.id), fin = r.fecha_limite ? String(r.fecha_limite).slice(0, 10) : '';
+    if (vistos.has(id) || !fin || fin < ini || fin > hoy) continue;
+    if (excluidaDeCopiaCi((dependencias.get(r.dependencia_id) || {}).nombre)) continue;
+    vistos.add(id);
+    out.push(r);
+  }
+  return out.sort((a, b) => String(a.fecha_limite).slice(0, 10).localeCompare(String(b.fecha_limite).slice(0, 10)) || String(a.radicado || '').localeCompare(String(b.radicado || '')));
+}
+
 /* Script 69: ¿el error de PostgREST al reservar es porque la restricción de req_avisos aún no acepta 'copia_ci_vencido'
    (69 sin ejecutar)? Lo dice el código 23514 (check_violation) o el nombre de la restricción en el mensaje. */
 export const faltaRestriccion69 = error =>
@@ -199,16 +272,17 @@ export const faltaRestriccion69 = error =>
  * respuesta (script 69). `nota` explica por qué no sale nada, si es el caso.
  * @param {{elegidos: {previo: object[], vencido: object[], copiaCi: object[], copiaCiVencido?: object[]}, aDependencias: boolean, copiaCi: string}} p
  */
-export function planEnvio({ elegidos, aDependencias, copiaCi }) {
+export function planEnvio({ elegidos, aDependencias, copiaCi, respondidos = [] }) {
   const grupos = aDependencias ? porDependencia(elegidos) : new Map();
   const copia = copiaCi ? elegidos.copiaCi : [];
   const copiaVencido = copiaCi ? elegidos.copiaCiVencido || [] : [];
+  const copiaRespondidos = copiaCi ? respondidos : [];
   let nota = '';
   if (!aDependencias && !copiaCi)
     nota = 'El aviso va solo al enlace de Control Interno y no hay correo del enlace en Configuración: no se envía nada.';
-  else if (!aDependencias && !copia.length && !copiaVencido.length)
+  else if (!aDependencias && !copia.length && !copiaVencido.length && !copiaRespondidos.length)
     nota = 'El aviso va solo al enlace de Control Interno y hoy no hay requerimientos que venzan en exactamente 2 días hábiles ni vencidos nuevos: no se envía nada.';
-  return { grupos, copia, copiaVencido, nota };
+  return { grupos, copia, copiaVencido, copiaRespondidos, nota };
 }
 
 /* El titular de la dependencia en el directorio, solo con correo @cali.gov.co (igual que avisos-planes) */
@@ -306,44 +380,72 @@ export const textoVencido = (fin, hoy) => {
 };
 const lineaVencido = (entes, hoy) => r =>
   `${cabeza(entes, r)}: ${corto(r.asunto, 110)} (fecha límite ${fechaLarga(r.fecha_limite)}; ${textoVencido(r.fecha_limite, hoy)})`;
+/* «respondido el 22 dic 2026 con radicado de respuesta 2026...»; sin radicado: «…, sin radicado de respuesta registrado» */
+export const textoRespondido = r => {
+  const orfeo = String(r.respuesta == null ? '' : r.respuesta).replace(/\s+/g, ' ').trim();
+  const cuando = r.fecha_respuesta ? `respondido el ${fechaLarga(r.fecha_respuesta)}` : 'respondido (sin fecha de respuesta registrada)';
+  return orfeo ? `${cuando} con radicado de respuesta ${corto(orfeo, 40)}` : `${cuando}, sin radicado de respuesta registrado`;
+};
+const lineaRespondido = entes => r =>
+  `${cabeza(entes, r)}: ${corto(r.asunto, 110)} (fecha límite ${fechaLarga(r.fecha_limite)}; ${textoRespondido(r)})`;
 
 /**
  * Copia al enlace de Control Interno, agrupada por dependencia (las que no tienen van en «Sin dependencia asignada»). Por
  * dependencia, dos partes: «Vencen en 2 días hábiles» (los que vencen en exactamente 2 días hábiles) y «Vencidos sin
- * respuesta» (script 69; del más antiguo al más reciente, con los días que lleva vencido cada uno). Un solo correo al día.
- * Sin vencidos, el correo es el mismo de antes del 69.
- * @param {{requerimientos: object[], vencidos?: object[], dependencias: Map, entes: Map, sitio: string, hoy: string, aDependencias?: boolean}} p
+ * respuesta» (script 69; del más antiguo al más reciente, con los días que lleva vencido cada uno) y «Ya respondidos»
+ * (29-dic-2026 noche; con su radicado de respuesta). Un solo correo al día. Sin respondidos, el correo es EXACTAMENTE el de
+ * antes (la prueba lo compara); sin vencidos ni respondidos, el mismo de antes del 69.
+ * @param {{requerimientos: object[], vencidos?: object[], respondidos?: object[], dependencias: Map, entes: Map, sitio: string, hoy: string, aDependencias?: boolean}} p
  */
-export function armarCopiaCi({ requerimientos, vencidos = [], dependencias, entes, sitio, hoy, aDependencias = true }) {
+export function armarCopiaCi({ requerimientos, vencidos = [], respondidos = [], dependencias, entes, sitio, hoy, aDependencias = true }) {
   const nombreDe = r => (dependencias.get(r.dependencia_id) || {}).nombre || 'Sin dependencia asignada';
   const grupos = new Map();
-  const de = nombre => (grupos.has(nombre) ? grupos.get(nombre) : grupos.set(nombre, { previo: [], vencido: [] }).get(nombre));
+  const de = nombre => (grupos.has(nombre) ? grupos.get(nombre) : grupos.set(nombre, { previo: [], vencido: [], respondido: [] }).get(nombre));
   for (const r of requerimientos) de(nombreDe(r)).previo.push(r);
   const ordenados = [...vencidos].sort((a, b) => String(a.fecha_limite).slice(0, 10).localeCompare(String(b.fecha_limite).slice(0, 10)));
   for (const r of ordenados) de(nombreDe(r)).vencido.push(r);
-  const conVencidos = vencidos.length > 0;
+  const respOrden = [...respondidos].sort((a, b) => String(a.fecha_limite).slice(0, 10).localeCompare(String(b.fecha_limite).slice(0, 10)));
+  for (const r of respOrden) de(nombreDe(r)).respondido.push(r);
+  const conVencidos = vencidos.length > 0, conRespondidos = respondidos.length > 0;
   const bloques = [];
   for (const [nombre, g] of [...grupos].sort((a, b) => a[0].localeCompare(b[0], 'es'))) {
-    if (!conVencidos) {
+    if (!conVencidos && !conRespondidos) {
       bloques.push({ titulo: `${nombre} (${g.previo.length})`, filas: g.previo.map(linea(entes)) });
       continue;
     }
     if (g.previo.length) bloques.push({ titulo: `${nombre} · Vencen en ${HABILES_ANTES} días hábiles (${g.previo.length})`, filas: g.previo.map(linea(entes)) });
     if (g.vencido.length) bloques.push({ titulo: `${nombre} · Vencidos sin respuesta (${g.vencido.length})`, filas: g.vencido.map(lineaVencido(entes, hoy)) });
+    if (g.respondido.length) bloques.push({ titulo: `${nombre} · Ya respondidos (${g.respondido.length})`, filas: g.respondido.map(lineaRespondido(entes)) });
   }
   const destino = aDependencias ? 'A cada dependencia se le envió el aviso.' : 'Por ahora este aviso se envía solo a usted: las dependencias no lo reciben.';
-  /* Solo vencidos: sin la parte «vencen dentro de 2 días hábiles (0)» (validación del PR #282) */
-  const partes = requerimientos.length
-    ? `los requerimientos de entes de control que vencen dentro de ${HABILES_ANTES} días hábiles (${requerimientos.length}) y los que ya se vencieron sin respuesta registrada (${vencidos.length})`
-    : `los requerimientos de entes de control que ya se vencieron sin respuesta registrada (${vencidos.length})`;
-  const intro = conVencidos
-    ? `Para su seguimiento, con corte al ${fechaLarga(hoy)}, le enviamos por dependencia ${partes}, con los días que lleva vencido cada uno. Cada vencido se le informa una sola vez. ` + destino
-    : `Para su seguimiento, estos requerimientos de entes de control vencen dentro de ${HABILES_ANTES} días hábiles, con corte al ${fechaLarga(hoy)}. ` + destino;
+  let intro;
+  if (!conRespondidos) {
+    /* Solo vencidos: sin la parte «vencen dentro de 2 días hábiles (0)» (validación del PR #282) */
+    const partes = requerimientos.length
+      ? `los requerimientos de entes de control que vencen dentro de ${HABILES_ANTES} días hábiles (${requerimientos.length}) y los que ya se vencieron sin respuesta registrada (${vencidos.length})`
+      : `los requerimientos de entes de control que ya se vencieron sin respuesta registrada (${vencidos.length})`;
+    intro = conVencidos
+      ? `Para su seguimiento, con corte al ${fechaLarga(hoy)}, le enviamos por dependencia ${partes}, con los días que lleva vencido cada uno. Cada vencido se le informa una sola vez. ` + destino
+      : `Para su seguimiento, estos requerimientos de entes de control vencen dentro de ${HABILES_ANTES} días hábiles, con corte al ${fechaLarga(hoy)}. ` + destino;
+  } else {
+    const items = [];
+    if (requerimientos.length) items.push(`los que vencen dentro de ${HABILES_ANTES} días hábiles (${requerimientos.length})`);
+    if (conVencidos) items.push(`los que ya se vencieron sin respuesta registrada (${vencidos.length}), con los días que lleva vencido cada uno`);
+    items.push(`los que ya tienen respuesta, con su radicado de respuesta (${respondidos.length})`);
+    const lista = items.length === 1 ? items[0] : items.slice(0, -1).join('; ') + '; y ' + items[items.length - 1];
+    intro = `Para su seguimiento, con corte al ${fechaLarga(hoy)}, le enviamos por dependencia los requerimientos de entes de control: ${lista}. Cada caso se le informa una sola vez. ` + destino;
+  }
   const parrafos = ['Respetado(a) enlace de Control Interno:', intro];
   const cierre = `El estado de cada caso se puede consultar en la aplicación Control de Entes${sitio ? ' (' + sitio + ')' : ''}.`;
   /* Asunto corto y sin tildes (denomailer) */
-  const asunto = !conVencidos
-    ? 'Copia: requerimientos que vencen en 2 dias habiles'
-    : requerimientos.length ? 'Copia: requerimientos por vencer y vencidos' : 'Copia: requerimientos vencidos sin respuesta';
-  return { asunto, texto: texto(parrafos, bloques, cierre), html: html(parrafos, bloques, cierre), n: requerimientos.length + vencidos.length };
+  let asunto;
+  if (!conRespondidos)
+    asunto = !conVencidos
+      ? 'Copia: requerimientos que vencen en 2 dias habiles'
+      : requerimientos.length ? 'Copia: requerimientos por vencer y vencidos' : 'Copia: requerimientos vencidos sin respuesta';
+  else {
+    const p = [...(requerimientos.length ? ['por vencer'] : []), ...(conVencidos ? ['vencidos'] : []), 'respondidos'];
+    asunto = 'Copia: requerimientos ' + (p.length === 1 ? p[0] : p.slice(0, -1).join(', ') + ' y ' + p[p.length - 1]);
+  }
+  return { asunto, texto: texto(parrafos, bloques, cierre), html: html(parrafos, bloques, cierre), n: requerimientos.length + vencidos.length + respondidos.length };
 }

@@ -220,7 +220,8 @@ const leer = f => fs.readFileSync(path.join(RAIZ, f), 'utf8');
     assert.ok(!/^export /m.test(unido)); ok();
     for (const f of ['elegirAvisos', 'armarCorreo', 'armarCopiaCi', 'claveAviso', 'copiaValida', 'correosAdministradores', 'debeCorrer',
       'desdeFecha', 'destinatarios', 'hastaFecha', 'hoyColombia', 'porDependencia', 'titularDe', 'desdeVencidosCi', 'desdeLectura', 'diasVencido',
-      'textoVencido', 'faltaRestriccion69', 'orfeoDe', 'excluidaDeCopiaCi', 'normalizarNombre'])
+      'textoVencido', 'faltaRestriccion69', 'orfeoDe', 'excluidaDeCopiaCi', 'normalizarNombre', 'elegirRespondidos', 'desdeRespondidos',
+      'claveHistorico', 'textoRespondido', 'msDe', 'marcaLectura'])
       assert.ok(new RegExp(`^(const|function) ${f}\\b`, 'm').test(unido), `falta ${f}`), ok();
     const m = require('module');
     if (typeof m.stripTypeScriptTypes === 'function') {
@@ -271,7 +272,7 @@ const leer = f => fs.readFileSync(path.join(RAIZ, f), 'utf8');
     assert.ok(c2.texto.includes('A cada dependencia se le envió el aviso') && !c2.texto.includes('solo a usted')); ok();
     // La función usa la regla y no arma grupos de dependencia por fuera de planEnvio para enviar
     const f = leer('supabase/functions/avisos-requerimientos/index.ts');
-    assert.ok(f.includes('enviarADependencias(cfg)') && f.includes('planEnvio({ elegidos, aDependencias, copiaCi })') && f.includes('const grupos = plan.grupos;')); ok();
+    assert.ok(f.includes('enviarADependencias(cfg)') && f.includes('planEnvio({ elegidos, aDependencias, copiaCi, respondidos })') && f.includes('const grupos = plan.grupos;')); ok();
     assert.ok(f.includes('faltaColumna68(eCfg)') && f.includes('a_dependencias: aDependencias')); ok();
     // El script 68
     const s68 = leer('supabase/68_avisos_solo_control_interno.sql');
@@ -468,6 +469,144 @@ const leer = f => fs.readFileSync(path.join(RAIZ, f), 'utf8');
     assert.deepStrictEqual(ids(e0.copiaCi), ['p-prev', 'u-prev']); ok();
     // La función le pasa el mapa de dependencias
     assert.ok(leer('supabase/functions/avisos-requerimientos/index.ts').includes('elegirAvisos({ hoy, requerimientos: reqs.data ?? [], enviados, dependencias: depN })')); ok();
+  }
+
+  // --- 13. «Ya respondidos» en la copia a Control Interno (pedido de Erika del 29-dic-2026 noche). Datos inventados.
+  {
+    const crypto = require('crypto');
+    const HOY = '2026-12-30';
+    const deps = new Map([[10, { nombre: 'Secretaría Uno' }], [20, { nombre: 'Departamento Dos' }],
+      [77, { nombre: 'Oficina de la Secretaría Privada y Despacho del Alcalde' }]]);
+    const entes = new Map([[1, 'Contraloría Inventada']]);
+    // Desde cuándo: el último envío, o las 00:00 de Colombia del inicio de la ventana de vencidos
+    assert.strictEqual(R.desdeRespondidos(HOY, null), '2026-12-01T05:00:00.000Z'); ok();
+    assert.strictEqual(R.desdeRespondidos(HOY, ''), '2026-12-01T05:00:00.000Z'); ok();
+    assert.strictEqual(R.desdeRespondidos(HOY, 'basura'), '2026-12-01T05:00:00.000Z'); ok();
+    assert.strictEqual(R.desdeRespondidos(HOY, '2026-12-29T13:00:01.123456+00:00'), '2026-12-29T13:00:01.123Z'); ok();
+    assert.strictEqual(R.msDe('2026-12-29T13:00:01.123456+00:00'), Date.UTC(2026, 11, 29, 13, 0, 1, 123)); ok();
+    // Validación del PR #285: la lectura llega hasta la hora menos 5 minutos (transacciones aún sin terminar y reloj)
+    assert.strictEqual(R.MARGEN_LECTURA_MS, 300000); ok();
+    assert.strictEqual(R.marcaLectura(Date.UTC(2026, 11, 30, 13, 0, 0)), '2026-12-30T12:55:00.000Z'); ok();
+    { const fi = leer('supabase/functions/avisos-requerimientos/index.ts');
+      assert.ok(fi.includes('const marca = marcaLectura(Date.now());') && fi.includes(".order('created_at', { ascending: true }).order('id', { ascending: true }).limit(1000)")); ok();
+      assert.ok(fi.includes(".order('id', { ascending: true }).range(desde, desde + 999)") && fi.includes('if ((h.data ?? []).length < 1000) break;')); ok(); }
+    // La llave del histórico se arma igual que hist_key en 16_carga_excel.sql
+    assert.ok(leer('supabase/16_carga_excel.sql').includes("h.vigencia::text || '|' || coalesce(h.orfeo_entrada, '') || '|' || coalesce(h.radicacion_ente, '') || '|' || h.organismo")); ok();
+    assert.strictEqual(R.claveHistorico({ vigencia: 2026, orfeo_entrada: null, radicacion_ente: 'R1', organismo: 'Secretaría Uno' }), '2026||R1|Secretaría Uno'); ok();
+    // Filas inventadas: cerrados en la app (auditoría UPDATE) y retirados por el Excel (auditoría DELETE + histórico)
+    const fila = (id, fecha_limite, extra = {}) => ({ id, radicado: '2026EE9999' + id.length, asunto: 'Asunto inventado ' + id, fecha_limite,
+      ente_id: 1, dependencia_id: 10, estado: 'cerrado', orfeo_salida: '202699990000000' + id.length, fecha_cierre: '2026-12-22',
+      hist_key: '2026|ENT-' + id + '|R-' + id + '|Secretaría Uno', ...extra });
+    const cierre = (aid, id, cuando) => ({ id: aid, registro_id: id, accion: 'UPDATE', created_at: cuando, payload: {},
+      cambios: { estado: { de: 'abierto', a: 'cerrado' }, orfeo_salida: { de: null, a: 'x' } } });
+    const borrado = (aid, p, cuando) => ({ id: aid, registro_id: p.id, accion: 'DELETE', created_at: cuando, payload: { ...p, estado: 'abierto', orfeo_salida: null, fecha_cierre: null }, cambios: {} });
+    const hist = (id, extra = {}) => ({ vigencia: 2026, orfeo_entrada: 'ENT-' + id, radicacion_ente: 'R-' + id, organismo: 'Secretaría Uno',
+      orfeo_respuesta: '202688880000000' + id.length, fecha_respuesta: '2026-12-26', oportunidad: 'A tiempo', ...extra });
+    const actuales = new Map([
+      ['app1', fila('app1', '2026-12-10')],                                   // respondido en la app, en la ventana
+      ['viejo', fila('viejo', '2026-12-11')],                                  // cerrado ANTES del último envío: no sale
+      ['nov', fila('nov', '2026-11-27')],                                      // fecha límite antes de la ventana: no sale
+      ['fut', fila('fut', '2027-01-04')],                                      // aún no vence: no sale (ventana hasta hoy)
+      ['priv', fila('priv', '2026-12-12', { dependencia_id: 77 })],            // Secretaría Privada: nunca
+      ['vacio', fila('vacio', '2026-12-14', { orfeo_salida: '', dependencia_id: 20 })], // sin radicado de respuesta
+      ['reab', fila('reab', '2026-12-15', { estado: 'abierto', orfeo_salida: null, fecha_cierre: null })], // se reabrió: no sale
+      ['atras', fila('atras', '2026-12-16', { fecha_cierre: '2026-12-02' })]   // fecha de envío anterior, registrada hoy: SÍ sale
+    ]);
+    const ULT = '2026-12-29T13:00:00.000000+00:00';
+    const aud = [
+      cierre(1, 'viejo', '2026-12-29T12:59:59.999999+00:00'),
+      cierre(2, 'app1', '2026-12-29T15:00:00.5+00:00'),
+      cierre(3, 'nov', '2026-12-29T15:01:00+00:00'),
+      cierre(4, 'fut', '2026-12-29T15:02:00+00:00'),
+      cierre(5, 'priv', '2026-12-29T15:03:00+00:00'),
+      cierre(6, 'vacio', '2026-12-29T15:04:00+00:00'),
+      cierre(7, 'reab', '2026-12-29T15:05:00+00:00'),
+      cierre(8, 'atras', '2026-12-29T15:06:00+00:00'),
+      cierre(9, 'app1', '2026-12-29T15:07:00+00:00'),                          // repetido: una sola vez
+      { id: 10, registro_id: 'app1', accion: 'UPDATE', created_at: '2026-12-29T15:08:00+00:00', payload: {}, cambios: { asunto: { de: 'a', a: 'b' } } }, // otro cambio
+      borrado(11, fila('xl1', '2026-12-18', { estado: 'abierto' }), '2026-12-29T17:33:00+00:00'),         // retirado por el Excel, respondido
+      borrado(12, fila('xl2', '2026-12-19', { estado: 'abierto' }), '2026-12-29T17:33:01+00:00'),         // retirado, histórico SIN respuesta
+      borrado(13, fila('xl3', '2026-12-20', { estado: 'abierto', hist_key: null }), '2026-12-29T17:33:02+00:00'), // registrado a mano y borrado
+      borrado(14, fila('xl4', '2026-12-21', { estado: 'abierto' }), '2026-12-29T17:33:03+00:00')          // respondido sin radicado en el Excel
+    ];
+    const historico = [hist('xl1'), hist('xl2', { oportunidad: 'Sin respuesta (vencida)', orfeo_respuesta: null, fecha_respuesta: null }),
+      hist('xl4', { oportunidad: 'Respondida (sin fecha para medir)', orfeo_respuesta: null, fecha_respuesta: null })];
+    const r = R.elegirRespondidos({ hoy: HOY, desde: R.desdeRespondidos(HOY, ULT), auditoria: aud, actuales, historico, dependencias: deps });
+    assert.deepStrictEqual(r.map(x => x.id), ['app1', 'vacio', 'atras', 'xl1', 'xl4']); ok(); // de la fecha límite más antigua a la más reciente
+    assert.deepStrictEqual(r.map(x => x.origen), ['app', 'app', 'app', 'excel', 'excel']); ok();
+    assert.ok(!r.some(x => ['viejo', 'nov', 'fut', 'priv', 'reab', 'xl2', 'xl3'].includes(x.id))); ok();
+    // Validación del PR #285: el BORRADO de un requerimiento que ya estaba cerrado (informado al cerrarse) no sale de nuevo
+    // aunque el histórico lo tenga respondido (solo cuenta el retiro de un ABIERTO por la carga del Excel, 16_carga_excel.sql:86)
+    assert.deepStrictEqual(R.elegirRespondidos({ hoy: HOY, desde: R.desdeRespondidos(HOY, ULT), actuales, historico, dependencias: deps,
+      auditoria: [{ ...borrado(20, fila('xl1', '2026-12-18'), '2026-12-29T17:40:00+00:00'), payload: { ...fila('xl1', '2026-12-18'), estado: 'cerrado' } }] }), []); ok();
+    // Una sola vez: con el último envío después de todo, ya no sale nada
+    assert.deepStrictEqual(R.elegirRespondidos({ hoy: HOY, desde: R.desdeRespondidos(HOY, '2026-12-29T18:00:00+00:00'), auditoria: aud, actuales, historico, dependencias: deps }), []); ok();
+    // Sin último envío: entran desde el inicio de la ventana (también 'viejo')
+    assert.ok(R.elegirRespondidos({ hoy: HOY, desde: R.desdeRespondidos(HOY, null), auditoria: aud, actuales, historico, dependencias: deps }).some(x => x.id === 'viejo')); ok();
+    // Sin mapa de dependencias la Privada no se reconoce (como en elegirAvisos); con él, nunca
+    assert.ok(R.elegirRespondidos({ hoy: HOY, desde: R.desdeRespondidos(HOY, ULT), auditoria: aud, actuales, historico }).some(x => x.id === 'priv')); ok();
+    // Texto de cada respondido
+    assert.strictEqual(R.textoRespondido({ respuesta: '2026999900000004', fecha_respuesta: '2026-12-22' }), 'respondido el 22 dic 2026 con radicado de respuesta 2026999900000004'); ok();
+    assert.strictEqual(R.textoRespondido({ respuesta: '  ', fecha_respuesta: '2026-12-22' }), 'respondido el 22 dic 2026, sin radicado de respuesta registrado'); ok();
+    assert.strictEqual(R.textoRespondido({ respuesta: null, fecha_respuesta: null }), 'respondido (sin fecha de respuesta registrada), sin radicado de respuesta registrado'); ok();
+    // planEnvio: con respondidos sale la copia aunque no haya por vencer ni vencidos; sin correo del enlace, no
+    const vacio = { previo: [], vencido: [], copiaCi: [], copiaCiVencido: [], sinDependencia: [] };
+    const pr = R.planEnvio({ elegidos: vacio, aDependencias: false, copiaCi: 'enlace.ci@cali.gov.co', respondidos: r });
+    assert.deepStrictEqual([pr.copiaRespondidos.length, pr.nota], [5, '']); ok();
+    assert.strictEqual(R.planEnvio({ elegidos: vacio, aDependencias: false, copiaCi: '', respondidos: r }).copiaRespondidos.length, 0); ok();
+    assert.ok(/exactamente 2 días hábiles/.test(R.planEnvio({ elegidos: vacio, aDependencias: false, copiaCi: 'enlace.ci@cali.gov.co' }).nota)); ok();
+    // El correo con solo respondidos
+    const soloR = R.armarCopiaCi({ requerimientos: [], vencidos: [], respondidos: r, dependencias: deps, entes, sitio: '', hoy: HOY, aDependencias: false });
+    assert.strictEqual(soloR.asunto, 'Copia: requerimientos respondidos'); ok();
+    assert.strictEqual(soloR.n, 5); ok();
+    assert.ok(soloR.texto.includes('Secretaría Uno · Ya respondidos (4)') && soloR.texto.includes('Departamento Dos · Ya respondidos (1)')); ok();
+    assert.ok(soloR.texto.includes('- Contraloría Inventada, radicado 2026EE99994, ORFEO ENT-app1: Asunto inventado app1 (fecha límite 10 dic 2026; respondido el 22 dic 2026 con radicado de respuesta 2026999900000004)')); ok();
+    assert.ok(soloR.texto.includes('Asunto inventado vacio (fecha límite 14 dic 2026; respondido el 22 dic 2026, sin radicado de respuesta registrado)')); ok();
+    assert.ok(soloR.texto.includes('Asunto inventado xl1 (fecha límite 18 dic 2026; respondido el 26 dic 2026 con radicado de respuesta 2026888800000003)')); ok();
+    assert.ok(soloR.texto.includes('Asunto inventado atras (fecha límite 16 dic 2026; respondido el 2 dic 2026 con radicado de respuesta')); ok();
+    assert.ok(soloR.texto.includes('los requerimientos de entes de control: los que ya tienen respuesta, con su radicado de respuesta (5). Cada caso se le informa una sola vez.')); ok();
+    assert.ok(!soloR.texto.includes('(0)') && !soloR.texto.includes('vencen dentro de') && soloR.texto.includes('solo a usted')); ok();
+    assert.ok(!soloR.texto.includes('Privada')); ok();
+    assert.ok(soloR.html.includes('Ya respondidos (4)') && soloR.html.includes('con radicado de respuesta 2026999900000004')); ok();
+    // Con las tres partes
+    const tres = R.armarCopiaCi({ requerimientos: [req('ene4', '2027-01-04')], vencidos: [req('d28', '2026-12-28')], respondidos: r.slice(0, 1),
+      dependencias: deps, entes, sitio: '', hoy: HOY, aDependencias: false });
+    assert.strictEqual(tres.asunto, 'Copia: requerimientos por vencer, vencidos y respondidos'); ok();
+    assert.ok(tres.texto.includes('los que vencen dentro de 2 días hábiles (1); los que ya se vencieron sin respuesta registrada (1), con los días que lleva vencido cada uno; y los que ya tienen respuesta, con su radicado de respuesta (1).')); ok();
+    const ixV = tres.texto.indexOf('Secretaría Uno · Vencen en'), ixX = tres.texto.indexOf('Secretaría Uno · Vencidos sin respuesta'), ixR = tres.texto.indexOf('Secretaría Uno · Ya respondidos');
+    assert.ok(ixV > 0 && ixV < ixX && ixX < ixR); ok(); // por vencer, vencidos y respondidos, en ese orden
+    const dos = R.armarCopiaCi({ requerimientos: [], vencidos: [req('d28', '2026-12-28')], respondidos: r.slice(0, 1), dependencias: deps, entes, sitio: '', hoy: HOY });
+    assert.strictEqual(dos.asunto, 'Copia: requerimientos vencidos y respondidos'); ok();
+    const pv = R.armarCopiaCi({ requerimientos: [req('ene4', '2027-01-04')], respondidos: r.slice(0, 1), dependencias: deps, entes, sitio: '', hoy: HOY });
+    assert.ok(pv.asunto === 'Copia: requerimientos por vencer y respondidos' && pv.texto.includes('Secretaría Uno · Vencen en 2 días hábiles (1)')); ok();
+    for (const a of [soloR.asunto, tres.asunto, dos.asunto, pv.asunto])
+      assert.ok(/^[\x20-\x7e]+$/.test(a) && a.length < 75, a), ok(); // sin tildes y corto (denomailer)
+    // Sin respondidos, el correo es EXACTAMENTE el de main 727771d (huellas de asunto, texto, html y n calculadas con la versión anterior)
+    const r2 = (id, fecha_limite, extra = {}) => ({ id, radicado: '2026EE00' + id.length, asunto: 'Asunto inventado ' + id, fecha_limite, ente_id: 1,
+      dependencia_id: 10, estado: 'abierto', hist_key: '2026|2026999900000000' + id.length + '|x|Secretaría Uno', ...extra });
+    const casos = [
+      [{ requerimientos: [r2('ene4', '2027-01-04')], dependencias: deps, entes, sitio: 'https://ejemplo.test/v3/', hoy: HOY, aDependencias: false },
+        '5159d3860637a8bec39e95412db7ab836f9e99951bd459e727ea4b64768d97dc'],
+      [{ requerimientos: [r2('ene4', '2027-01-04')], vencidos: [r2('d28', '2026-12-28'), r2('dos', '2026-12-22', { dependencia_id: 20 }), r2('s', '2026-12-15', { dependencia_id: null })],
+        dependencias: deps, entes, sitio: '', hoy: HOY, aDependencias: false }, '753ab42aa1afe57963b0952dce02f2b08380547560d5223e423dbe2ee25d2d17'],
+      [{ requerimientos: [], vencidos: [r2('d28', '2026-12-28')], dependencias: deps, entes, sitio: '', hoy: HOY, aDependencias: true },
+        '6cb91e9dcfd4b3d3932d405f0cb38014e48b5a400c4e0806807dc7344f108df2']
+    ];
+    const huella = x => crypto.createHash('sha256').update(JSON.stringify(x)).digest('hex');
+    for (const [c, h] of casos) {
+      assert.strictEqual(huella(R.armarCopiaCi(c)), h); ok();
+      assert.strictEqual(huella(R.armarCopiaCi({ ...c, respondidos: [] })), h); ok();
+    }
+    // La función: lee la auditoría desde el último envío (leído ANTES de actualizarlo), la respuesta lo cuenta y no avanza si falla
+    const f = leer('supabase/functions/avisos-requerimientos/index.ts');
+    assert.ok(f.includes("select('avisos_req_activo, avisos_req_copia_ci, avisos_req_ultimo, avisos_req_a_dependencias')")); ok();
+    assert.ok(f.includes("select('avisos_req_activo, avisos_req_copia_ci, avisos_req_ultimo').eq('id', 1)")); ok();
+    assert.ok(f.includes('desdeRespondidos(hoy, cfg?.avisos_req_ultimo ?? null)') && f.indexOf('desdeRespondidos(hoy,') < f.indexOf("from('config').update(")); ok();
+    assert.ok(f.includes(".eq('tabla', 'requerimientos').in('accion', ['UPDATE', 'DELETE']).gt('created_at', desdeResp).lte('created_at', marca)")); ok();
+    assert.ok(f.includes("select('id, radicado, hist_key, asunto, fecha_limite, ente_id, dependencia_id, estado, orfeo_salida, fecha_cierre')")); ok();
+    assert.ok(f.includes('copia_ci_respondidos: plan.copiaRespondidos.length') && f.includes('resultado.copiaCiRespondidos = respondidosCi.length')); ok();
+    assert.ok(f.includes('...(avanzarUltimo ? { avisos_req_ultimo: marcaUltimo } : {})') && f.includes('if (respondidosCi.length) avanzarUltimo = false;')); ok();
+    assert.ok(f.includes('respondidos: respondidosCi, dependencias: depN')); ok();
   }
 
   console.log(`OK: ${n} verificaciones del aviso de vencimiento de requerimientos`);
