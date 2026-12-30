@@ -962,3 +962,32 @@ async def test_version_de_lo_que_no_existe_o_no_se_ve_es_404_y_mal_escrita_422(e
     _error(r, 404, MENSAJE_NO_EXISTE)
     r = await e.cliente.put(f"{API}/acciones/{AE}", params={"version": "ayer"}, json={"obs_ci": "x"}, headers=e.h("ci"))
     assert r.status_code == 422, r.text
+
+
+# --- script 60: un plan que se crea ya «Cerrado» (la 3.0 manda el motivo también al crear) ------------------------
+
+
+async def test_crear_un_plan_cerrado_pide_el_motivo_y_lo_guarda_como_en_supabase(e: Entorno) -> None:
+    # Sin motivo: la base lo niega también en el insert (60:119), con su texto
+    r = await e.cliente.post(f"{API}", json=_plan(estado="cerrado"), headers=e.h("ci"))
+    _error(r, 422, MOTIVO_CIERRE)
+    # Con motivo: antes el backend respondía 422 de contrato (campo no admitido) y la 3.0 volvía a Supabase
+    r = await e.cliente.post(
+        f"{API}",
+        json=_plan(estado="cerrado", ejercicio="PRUEBA · plan creado cerrado", cierre_motivo=" Cerrado por la CGSC "),
+        headers=e.h("ci"),
+    )
+    assert r.status_code == 201, r.text
+    fila = await e.fila("pm_planes", r.json()["id"])
+    assert fila is not None
+    assert (fila["estado"], fila["cierre_motivo"], fila["cierre_por_email"]) == (
+        "cerrado",
+        "Cerrado por la CGSC",
+        _correo("ci"),
+    )
+    # Un plan nuevo sin cerrar no lleva motivo (queda nulo, el valor por defecto)
+    r = await e.cliente.post(f"{API}", json=_plan(ejercicio="PRUEBA · plan sin cierre"), headers=e.h("ci"))
+    assert r.status_code == 201, r.text
+    fila = await e.fila("pm_planes", r.json()["id"])
+    assert fila is not None
+    assert fila["cierre_motivo"] is None

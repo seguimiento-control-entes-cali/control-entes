@@ -119,11 +119,15 @@ CREAR_PLAN: Final[tuple[str, ...]] = (
     "representante_legal",
     "ordenador_gasto",
     "observaciones",
+    # Script 60: un plan creado ya «Cerrado» lleva su motivo (60:119 lo exige también al insertar). Opcional al crear
+    # (``OPCIONALES_AL_CREAR``): si no llega va nulo, que es el valor por defecto de la columna (60:101).
+    "cierre_motivo",
 )
+OPCIONALES_AL_CREAR: Final[frozenset[str]] = frozenset({"cierre_motivo"})
 # Script 43: nombre y cargo de quien firmó el plan (al registrar la suscripción). Solo al actualizar: un plan nuevo
 # nace en formulación (regla H1 del 40) y la 3.0 no los manda al crearlo (``Formularios.tsx``).
 ACTUALIZAR_PLAN: Final[tuple[str, ...]] = (
-    *CREAR_PLAN,
+    *CREAR_PLAN[:-1],
     "puntaje_cgsc",
     "eval_cgsc_fecha",
     "suscrito_nombre",

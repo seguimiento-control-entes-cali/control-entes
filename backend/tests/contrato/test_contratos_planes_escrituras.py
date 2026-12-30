@@ -33,6 +33,7 @@ from control_entes.modules.planes.api.esquemas_escritura import (
 from control_entes.modules.planes.dominio.escrituras import (
     COLUMNAS_AL_ACTUALIZAR,
     COLUMNAS_AL_CREAR,
+    OPCIONALES_AL_CREAR,
     TIPOS_DE_COLUMNA,
     Tipo,
 )
@@ -68,7 +69,10 @@ def test_los_modelos_son_las_columnas_del_dominio(tipo: Tipo) -> None:
     assert tuple(cambios.model_fields) == COLUMNAS_AL_ACTUALIZAR[tipo]
     assert nuevo.model_config.get("extra") == "forbid"
     assert cambios.model_config.get("extra") == "forbid"
-    assert all(campo.is_required() for campo in nuevo.model_fields.values())
+    # Al crear todo es obligatorio, salvo el motivo del cierre (script 60: solo llega si el plan nace «Cerrado»)
+    assert {n for n, campo in nuevo.model_fields.items() if not campo.is_required()} == (
+        OPCIONALES_AL_CREAR if tipo == "plan" else set()
+    )
     assert not any(campo.is_required() for campo in cambios.model_fields.values())
 
 

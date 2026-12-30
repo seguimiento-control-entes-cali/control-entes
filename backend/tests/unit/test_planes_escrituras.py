@@ -291,6 +291,13 @@ def test_crear_convierte_y_devuelve_el_id() -> None:
     assert repo.llamadas == [("crear", Cambio("tras", {"fecha": date(2026, 1, 2), "tipo": "fiscal"}))]
 
 
+def test_el_motivo_del_cierre_es_opcional_al_crear_y_va_al_final_del_insert() -> None:
+    # Script 60: un plan creado ya «Cerrado» lleva su motivo; si no llega, va nulo (60:101, sin valor por defecto)
+    assert COLUMNAS_AL_CREAR["plan"][-1] == "cierre_motivo"
+    assert COLUMNAS_AL_ACTUALIZAR["plan"].count("cierre_motivo") == 1
+    assert COLUMNAS_AL_ACTUALIZAR["plan"][:21] == COLUMNAS_AL_CREAR["plan"][:21]
+
+
 def test_actualizar_sin_datos_no_llega_a_la_base() -> None:
     repo = RepositorioSimulado()
     with pytest.raises(DatosRechazados, match=MENSAJE_NADA_QUE_GUARDAR):

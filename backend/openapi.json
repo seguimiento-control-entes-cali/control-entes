@@ -4787,6 +4787,18 @@
         "additionalProperties": false,
         "description": "``VentanaPlan`` al crear (``frontend/src/features/planes/Formularios.tsx:122-181``).",
         "properties": {
+          "cierre_motivo": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cierre Motivo"
+          },
           "contraloria": {
             "maxLength": 50000,
             "title": "Contraloria",

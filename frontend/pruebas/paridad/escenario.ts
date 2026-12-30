@@ -517,6 +517,15 @@ export function escenario(e: Entrada): Paso[] {
     'plan: nace en ejecución',
     guardarEn('-', 'plan', () => plan(0, { estado: 'en_ejecucion' }))
   );
+  // Script 60: la ventana ofrece «Cerrado» también al crear y entonces manda el motivo (Formularios.tsx, `cierra`)
+  paso(
+    'ci',
+    'planes.guardar',
+    'plan: nace cerrado con su motivo',
+    guardarEn('-', 'plan', () =>
+      plan(0, { estado: 'cerrado', cierre_motivo: 'Cerrado por la Contraloría (dato ficticio)' })
+    )
+  );
   paso(
     'ci',
     'planes.guardar',

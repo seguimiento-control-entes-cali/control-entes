@@ -55,6 +55,7 @@ from control_entes.modules.planes.dominio.escrituras import (
     MENSAJE_LLAVE,
     MENSAJE_SIN_PERMISO,
     MENSAJES_DE_RESTRICCION,
+    OPCIONALES_AL_CREAR,
     TIPOS_CON_VERSION,
     Cambio,
     Resultado,
@@ -69,9 +70,9 @@ _SQL_CREAR_PLAN: Final = (
     "insert into public.pm_planes (formato, contraloria, ejercicio, tipo_ejercicio, fecha_suscripcion, "
     "vigencia_pvcft, periodo_auditado, modalidad, nit, numero_informe, fecha_informe, radicado_orfeo, estado, "
     "resolucion, fecha_radicacion_informe, direccion_tecnica, requerimiento_id, entidad, representante_legal, "
-    "ordenador_gasto, observaciones) values ($1::text, $2::text, $3::text, $4::text, $5::date, $6::text, "
-    "$7::text, $8::text, $9::text, $10::text, $11::date, $12::text, $13::text, $14::text, $15::date, $16::text, "
-    "$17::uuid, $18::text, $19::text, $20::text, $21::text) returning id"
+    "ordenador_gasto, observaciones, cierre_motivo) values ($1::text, $2::text, $3::text, $4::text, $5::date, "
+    "$6::text, $7::text, $8::text, $9::text, $10::text, $11::date, $12::text, $13::text, $14::text, $15::date, "
+    "$16::text, $17::uuid, $18::text, $19::text, $20::text, $21::text, $22::text) returning id"
 )
 _SQL_ACTUALIZAR_PLAN: Final = (
     "update public.pm_planes p set formato = case when 'formato' = any($1::text[]) then $2::text else p.formato "
@@ -308,7 +309,10 @@ class RepositorioEscrituraPlanesBd:
         self._transacciones = transacciones
 
     async def crear(self, cambio: Cambio) -> str:
-        parametros: list[object] = [cambio.valores[c] for c in COLUMNAS_AL_CREAR[cambio.tipo]]
+        parametros: list[object] = [
+            cambio.valores.get(c) if c in OPCIONALES_AL_CREAR else cambio.valores[c]
+            for c in COLUMNAS_AL_CREAR[cambio.tipo]
+        ]
         with errores_de_planes():
             async with self._transacciones.abrir() as bd:
                 nuevo = await _insertar(bd, cambio.tipo, parametros)
