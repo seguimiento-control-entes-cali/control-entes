@@ -18,6 +18,10 @@ Consultas (lista blanca de ``core/sql_permitido.py``; valores solo por parámetr
   of cal_cumplimiento, cal_efectividad``, 20:72) mira el valor nuevo (20:63): por eso, si la actualización de una
   acción no trae calificación, se usa ``_SQL_ACTUALIZAR_ACCION_SIN_CALIFICACION``, que no nombra esas columnas (como
   la 3.0; corrección del validador de B-36 p2);
+* versión (ediciones a la vez, PR #254): el ``update`` de plan, hallazgo y acción lleva al final ``and ($n::timestamptz
+  is null or updated_at = $n)``, como el filtro ``updated_at = version`` de la 3.0 (``guardar`` en
+  ``datos/supabase/index.ts``): con ``null`` se guarda como siempre; con la versión, solo si nadie cambió la fila
+  después de abrir el formulario. Si no tocó nada, se lee ``updated_at`` (misma transacción): distinto = 409;
 * borrar: ``delete ... returning id``; el plan, con la RPC ``pm_eliminar_plan`` (19:151-166; la 3.0, index.ts:649-652);
   con motivo (script 60), la RPC ``pm_eliminar_con_motivo`` para plan, hallazgo y acción;
 * si ``update``/``delete`` no tocó ninguna fila, en la MISMA transacción se mira si el usuario la ve (``exists``): si la
@@ -35,6 +39,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from contextlib import contextmanager
+from datetime import datetime
 from typing import Final
 from uuid import UUID
 
@@ -50,6 +55,7 @@ from control_entes.modules.planes.dominio.escrituras import (
     MENSAJE_LLAVE,
     MENSAJE_SIN_PERMISO,
     MENSAJES_DE_RESTRICCION,
+    TIPOS_CON_VERSION,
     Cambio,
     Resultado,
     Tipo,
@@ -93,9 +99,12 @@ _SQL_ACTUALIZAR_PLAN: Final = (
     "$24::date else p.eval_cgsc_fecha end, suscrito_nombre = case when 'suscrito_nombre' = any($1::text[]) then "
     "$25::text else p.suscrito_nombre end, suscrito_cargo = case when 'suscrito_cargo' = any($1::text[]) then "
     "$26::text else p.suscrito_cargo end, cierre_motivo = case when 'cierre_motivo' = any($1::text[]) then "
-    "$27::text else p.cierre_motivo end where p.id = $28 returning p.id"
+    "$27::text else p.cierre_motivo end where p.id = $28 and ($29::timestamptz is null or p.updated_at = "
+    "$29::timestamptz) returning p.id"
 )
 _SQL_VISIBLE_PLAN: Final = "select exists (select 1 from public.pm_planes p where p.id = $1) as visible"
+# Ediciones a la vez: la versión actual de la fila, si el usuario la ve (la RLS de lectura decide, como en la 3.0)
+_SQL_VERSION_PLAN: Final = "select p.updated_at from public.pm_planes p where p.id = $1"
 _SQL_CREAR_HALLAZGO: Final = (
     "insert into public.pm_hallazgos (plan_id, numero, descripcion, causa, efecto, connotaciones, cuantia, "
     "macroproceso, dependencia_id, orden) values ($1::uuid, $2::text, $3::text, $4::text, $5::text, $6::text[], "
@@ -115,10 +124,12 @@ _SQL_ACTUALIZAR_HALLAZGO: Final = (
     "'eval_cgsc_fecha' = any($1::text[]) then $13::date else h.eval_cgsc_fecha end, causa_metodo = case when "
     "'causa_metodo' = any($1::text[]) then $14::text else h.causa_metodo end, causa_raiz = case when 'causa_raiz'"
     " = any($1::text[]) then $15::text else h.causa_raiz end, causa_detalle = case when 'causa_detalle' = "
-    "any($1::text[]) then $16::jsonb else h.causa_detalle end where h.id = $17 returning h.id"
+    "any($1::text[]) then $16::jsonb else h.causa_detalle end where h.id = $17 and ($18::timestamptz is null or "
+    "h.updated_at = $18::timestamptz) returning h.id"
 )
 _SQL_BORRAR_HALLAZGO: Final = "delete from public.pm_hallazgos h where h.id = $1 returning h.id"
 _SQL_VISIBLE_HALLAZGO: Final = "select exists (select 1 from public.pm_hallazgos h where h.id = $1) as visible"
+_SQL_VERSION_HALLAZGO: Final = "select h.updated_at from public.pm_hallazgos h where h.id = $1"
 _SQL_CREAR_ACCION: Final = (
     "insert into public.pm_acciones (plan_id, hallazgo_id, accion, proposito, actividad, meta, unidad_medida, "
     "cantidad, fecha_inicio, fecha_fin, dependencia_id, responsable, fuente_verificacion, lugar_verificacion, "
@@ -147,7 +158,8 @@ _SQL_ACTUALIZAR_ACCION: Final = (
     "'daci_verificacion' = any($1::text[]) then $21::text else a.daci_verificacion end, daci_fecha = case when "
     "'daci_fecha' = any($1::text[]) then $22::date else a.daci_fecha end, daci_observacion = case when "
     "'daci_observacion' = any($1::text[]) then $23::text else a.daci_observacion end, daci_por = case when "
-    "'daci_por' = any($1::text[]) then $24::text else a.daci_por end where a.id = $25 returning a.id"
+    "'daci_por' = any($1::text[]) then $24::text else a.daci_por end where a.id = $25 and ($26::timestamptz is "
+    "null or a.updated_at = $26::timestamptz) returning a.id"
 )
 _SQL_BORRAR_ACCION: Final = "delete from public.pm_acciones a where a.id = $1 returning a.id"
 _SQL_ACTUALIZAR_ACCION_SIN_CALIFICACION: Final = (
@@ -170,9 +182,11 @@ _SQL_ACTUALIZAR_ACCION_SIN_CALIFICACION: Final = (
     "any($1::text[]) then $19::text else a.daci_verificacion end, daci_fecha = case when 'daci_fecha' = "
     "any($1::text[]) then $20::date else a.daci_fecha end, daci_observacion = case when 'daci_observacion' = "
     "any($1::text[]) then $21::text else a.daci_observacion end, daci_por = case when 'daci_por' = "
-    "any($1::text[]) then $22::text else a.daci_por end where a.id = $23 returning a.id"
+    "any($1::text[]) then $22::text else a.daci_por end where a.id = $23 and ($24::timestamptz is null or "
+    "a.updated_at = $24::timestamptz) returning a.id"
 )
 _SQL_VISIBLE_ACCION: Final = "select exists (select 1 from public.pm_acciones a where a.id = $1) as visible"
+_SQL_VERSION_ACCION: Final = "select a.updated_at from public.pm_acciones a where a.id = $1"
 _SQL_CREAR_TRASLADO: Final = (
     "insert into public.pm_traslados (plan_id, hallazgo_id, tipo, estado, destino, radicado, fecha, "
     "observaciones) values ($1::uuid, $2::uuid, $3::text, $4::text, $5::text, $6::text, $7::date, $8::text) "
@@ -269,6 +283,24 @@ async def _sin_filas(bd: ConexionUsuario, tipo: Tipo, registro: UUID) -> Resulta
     return "sin_permiso" if await _visible(bd, tipo, registro) else "no_visible"
 
 
+async def _version_actual(bd: ConexionUsuario, tipo: Tipo, registro: UUID) -> object:
+    if tipo == "plan":
+        return await bd.fetchval(_SQL_VERSION_PLAN, registro)
+    if tipo == "hall":
+        return await bd.fetchval(_SQL_VERSION_HALLAZGO, registro)
+    return await bd.fetchval(_SQL_VERSION_ACCION, registro)
+
+
+async def _sin_filas_con_version(bd: ConexionUsuario, tipo: Tipo, registro: UUID, version: datetime) -> Resultado:
+    """Ninguna fila cambió y llegó la versión: igual que la 3.0 (``guardar`` en ``datos/supabase/index.ts``), si el
+    usuario ve la fila y su ``updated_at`` ya no es el que se abrió, otra persona la cambió (conflicto); si sigue igual,
+    la política de escritura se lo negó (403); si no la ve, 404."""
+    actual = await _version_actual(bd, tipo, registro)
+    if actual is None:
+        return "no_visible"
+    return "conflicto" if actual != version else "sin_permiso"
+
+
 class RepositorioEscrituraPlanesBd:
     """Una transacción corta DE ESCRITURA por operación, como el usuario de la petición."""
 
@@ -290,7 +322,13 @@ class RepositorioEscrituraPlanesBd:
         registro = UUID(registro_id)
         with errores_de_planes():
             async with self._transacciones.abrir() as bd:
-                hecho = await _actualizar(bd, cambio.tipo, [*parametros, registro], sin_calificacion=sin_calificacion)
+                if cambio.tipo in TIPOS_CON_VERSION:
+                    parametros = [*parametros, registro, cambio.version]
+                else:
+                    parametros = [*parametros, registro]
+                hecho = await _actualizar(bd, cambio.tipo, parametros, sin_calificacion=sin_calificacion)
+                if hecho is None and cambio.version is not None:
+                    return await _sin_filas_con_version(bd, cambio.tipo, registro, cambio.version)
                 if hecho is None:
                     return await _sin_filas(bd, cambio.tipo, registro)
         return "hecho"

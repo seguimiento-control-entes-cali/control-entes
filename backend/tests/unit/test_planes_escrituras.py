@@ -7,7 +7,7 @@ from __future__ import annotations
 import asyncio
 import re
 from dataclasses import dataclass, field
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -25,6 +25,7 @@ from control_entes.modules.planes.dominio.escrituras import (
     ACTUALIZAR_ACCION_SIN_CALIFICACION,
     COLUMNAS_AL_ACTUALIZAR,
     COLUMNAS_AL_CREAR,
+    MENSAJE_CONFLICTO,
     MENSAJE_FECHA,
     MENSAJE_FECHA_HORA,
     MENSAJE_FECHAS_ACCION,
@@ -33,6 +34,8 @@ from control_entes.modules.planes.dominio.escrituras import (
     MENSAJE_NADA_QUE_GUARDAR,
     MENSAJE_NO_EXISTE,
     MENSAJE_SIN_PERMISO,
+    MENSAJE_SIN_VERSION,
+    TIPOS_CON_VERSION,
     TIPOS_DE_COLUMNA,
     Cambio,
     Resultado,
@@ -97,6 +100,14 @@ def _sql(nombre: str) -> str:
     return valor
 
 
+def _donde(tipo: str, a: str, n: int) -> str:
+    """Final del ``update``: el id en ``$n`` y, para plan, hallazgo y acción, la versión en ``$n+1`` (PR #254)."""
+    if tipo in TIPOS_CON_VERSION:
+        v = f"${n + 1}::timestamptz"
+        return f"where {a}.id = ${n} and ({v} is null or {a}.updated_at = {v}) returning {a}.id"
+    return f"where {a}.id = ${n} returning {a}.id"
+
+
 # --- SQL -----------------------------------------------------------------------------------------------------------
 
 
@@ -119,7 +130,7 @@ def test_update_cambia_solo_las_columnas_recibidas(tipo: Tipo) -> None:
         f"{c} = case when '{c}' = any($1::text[]) then ${i + 2}::{CAST[tipos[c].tipo]} else {a}.{c} end"
         for i, c in enumerate(columnas)
     )
-    esperado = f"update public.{tabla} {a} set {sets} where {a}.id = ${len(columnas) + 2} returning {a}.id"  # noqa: S608
+    esperado = f"update public.{tabla} {a} set {sets} {_donde(tipo, a, len(columnas) + 2)}"  # noqa: S608
     assert _sql(f"_SQL_ACTUALIZAR_{SUFIJO[tipo]}") == esperado
 
 
@@ -133,7 +144,7 @@ def test_la_accion_sin_calificacion_no_nombra_las_columnas_de_la_guarda() -> Non
         f"{c} = case when '{c}' = any($1::text[]) then ${i + 2}::{CAST[tipos[c].tipo]} else a.{c} end"
         for i, c in enumerate(columnas)
     )
-    esperado = f"update public.pm_acciones a set {sets} where a.id = ${len(columnas) + 2} returning a.id"  # noqa: S608 - texto esperado
+    esperado = f"update public.pm_acciones a set {sets} {_donde('acc', 'a', len(columnas) + 2)}"  # noqa: S608 - texto esperado
     texto = _sql("_SQL_ACTUALIZAR_ACCION_SIN_CALIFICACION")
     assert texto == esperado
     assert "cal_" not in texto
@@ -191,8 +202,8 @@ def test_el_motivo_del_cierre_se_actualiza_solo_si_llega() -> None:
 def test_todo_el_sql_pasa_la_lista_blanca_y_no_toca_la_auditoria() -> None:
     nombres = [n for n in dir(escrituras_bd) if n.startswith("_SQL_")]
     # crear, actualizar y visible por tipo; borrar 3; eliminar plan; acción sin calificación (validador B-36 p2);
-    # eliminar con motivo (script 60)
-    assert len(nombres) == 4 * 3 + 3 + 1 + 1 + 1
+    # eliminar con motivo (script 60); versión actual de plan, hallazgo y acción (PR #254)
+    assert len(nombres) == 4 * 3 + 3 + 1 + 1 + 1 + 3
     for nombre in nombres:
         texto = _sql(nombre)
         assert revisar_sql(texto) == [], nombre
@@ -304,6 +315,97 @@ def test_sin_filas_es_404_si_no_la_ve_y_403_si_la_ve(
 
 def test_actualizar_hecho_devuelve_el_mismo_id() -> None:
     assert asyncio.run(casos.actualizar(RepositorioSimulado(), "acc", "id-1", {"obs_ci": "o"})) == "id-1"
+
+
+# --- ediciones a la vez (versión, PR #254) ---------------------------------------------------------------------------
+
+VERSION = datetime(2026, 12, 20, 15, 30, 12, 123456, tzinfo=UTC)
+
+
+def test_el_traslado_no_lleva_version_en_su_sql() -> None:
+    # La 3.0 solo compara versión en plan, hallazgo y acción (conVersion en datos/supabase/index.ts)
+    assert {"plan", "hall", "acc"} == TIPOS_CON_VERSION
+    assert "updated_at" not in _sql("_SQL_ACTUALIZAR_TRASLADO")
+
+
+@pytest.mark.parametrize(("tipo", "sufijo"), [("plan", "PLAN"), ("hall", "HALLAZGO"), ("acc", "ACCION")])
+def test_la_version_actual_se_lee_por_id(tipo: str, sufijo: str) -> None:
+    tabla, a = TABLA[tipo]  # type: ignore[index]  # el parámetro es un Tipo
+    assert _sql(f"_SQL_VERSION_{sufijo}") == f"select {a}.updated_at from public.{tabla} {a} where {a}.id = $1"  # noqa: S608
+
+
+UN_CAMPO: dict[str, dict[str, object]] = {
+    "plan": {"observaciones": "o"},
+    "hall": {"causa": "c"},
+    "acc": {"obs_ci": "o"},
+}
+
+
+@pytest.mark.parametrize("tipo", ["plan", "hall", "acc"])
+def test_la_version_llega_al_repositorio(tipo: Tipo) -> None:
+    repo = RepositorioSimulado()
+    asyncio.run(casos.actualizar(repo, tipo, "x", UN_CAMPO[tipo], VERSION))
+    cambio, _registro = repo.llamadas[0][1]
+    assert cambio.version == VERSION
+
+
+def test_sin_version_se_guarda_como_siempre() -> None:
+    repo = RepositorioSimulado()
+    asyncio.run(casos.actualizar(repo, "hall", "x", {"causa": "c"}))
+    assert repo.llamadas[0][1][0].version is None
+
+
+def test_el_conflicto_es_409_con_el_texto_de_la_3_0() -> None:
+    with pytest.raises(Conflicto) as e:
+        asyncio.run(casos.actualizar(RepositorioSimulado("conflicto"), "acc", "x", {"obs_ci": "o"}, VERSION))
+    assert str(e.value) == MENSAJE_CONFLICTO
+
+
+def test_version_sin_zona_o_en_un_traslado_es_422_sin_llegar_a_la_base() -> None:
+    repo = RepositorioSimulado()
+    with pytest.raises(DatosRechazados, match=MENSAJE_FECHA_HORA):
+        asyncio.run(casos.actualizar(repo, "plan", "x", {"observaciones": "o"}, datetime(2026, 12, 20, 15, 30)))
+    with pytest.raises(DatosRechazados, match=MENSAJE_SIN_VERSION):
+        asyncio.run(casos.actualizar(repo, "tras", "x", {"destino": "d"}, VERSION))
+    assert repo.llamadas == []
+
+
+def test_el_conflicto_tiene_el_texto_de_la_3_0() -> None:
+    from tests.conftest import RAIZ_REPOSITORIO
+
+    fuente = (RAIZ_REPOSITORIO / "frontend/src/datos/contratos/index.ts").read_text(encoding="utf-8")
+    texto = re.search(r"export const MENSAJE_CONFLICTO =\s*'([^']+)'", fuente)
+    assert texto is not None
+    assert texto.group(1) == MENSAJE_CONFLICTO
+
+
+@dataclass
+class BdVersion:
+    """Conexión simulada para ``_sin_filas_con_version``: devuelve la versión actual (o ``None`` si no la ve)."""
+
+    actual: object
+    consultas: list[str] = field(default_factory=list)
+
+    async def fetchval(self, consulta: str, *parametros: object) -> object:
+        self.consultas.append(consulta)
+        return self.actual
+
+
+@pytest.mark.parametrize(
+    ("actual", "esperado"),
+    [
+        (None, "no_visible"),
+        (datetime(2026, 12, 20, 15, 31, tzinfo=UTC), "conflicto"),
+        (VERSION, "sin_permiso"),
+        # la misma marca en otra zona horaria es la misma versión (PostgREST compara timestamptz)
+        (VERSION.astimezone(timezone(timedelta(hours=-5))), "sin_permiso"),
+    ],
+)
+def test_sin_filas_con_version_distingue_conflicto_permiso_y_no_visible(actual: object, esperado: str) -> None:
+    bd = BdVersion(actual)
+    resultado = asyncio.run(escrituras_bd._sin_filas_con_version(bd, "plan", UUID(int=1), VERSION))  # type: ignore[arg-type]
+    assert resultado == esperado
+    assert bd.consultas == [_sql("_SQL_VERSION_PLAN")]
 
 
 @pytest.mark.parametrize("tipo", ["plan", "hall", "acc"])

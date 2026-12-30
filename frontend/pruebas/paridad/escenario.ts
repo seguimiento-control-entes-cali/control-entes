@@ -529,6 +529,14 @@ export function escenario(e: Entrada): Paso[] {
   paso('admin', 'planes.guardar', 'plan: actualizar uno que no existe', d =>
     d.planes.guardar('plan', plan(0), NO_EXISTE)
   );
+  // Ediciones a la vez (PR #254): con la versión vigente se guarda; con una vieja, el mismo aviso en los dos caminos
+  paso('ci', 'planes.guardar', 'plan: actualizar con la versión vigente', async (d, m) => {
+    const p = (await d.planes.datos()).planes.find(x => x.id === de(m, 'plan')) ?? falta('el plan');
+    return d.planes.guardar('plan', { observaciones: 'con versión' }, p.id, p.updated_at);
+  });
+  paso('admin', 'planes.guardar', 'plan: actualizar con una versión vieja', (d, m) =>
+    d.planes.guardar('plan', { observaciones: 'pisaría' }, de(m, 'plan'), '2000-01-01T00:00:00+00:00')
+  );
   const hallazgo = (m: Memoria, x: number, cambios: Record<string, unknown> = {}) => ({
     plan_id: de(m, 'plan'),
     numero: 'H' + x,

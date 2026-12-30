@@ -57,8 +57,13 @@ TipoBorrable = Literal["hall", "acc", "tras"]
 # Script 60: lo que se elimina con motivo (los valores son los de ``pm_eliminar_con_motivo``)
 TipoConMotivo = Literal["plan", "hall", "acc"]
 # «hecho»: la base cambió la fila; «no_visible»: la fila no existe o la RLS no la deja ver (404, sin revelar nada);
-# «sin_permiso»: la fila se ve pero la política de escritura no la deja cambiar (403, texto de la 3.0).
-Resultado = Literal["hecho", "no_visible", "sin_permiso"]
+# «sin_permiso»: la fila se ve pero la política de escritura no la deja cambiar (403, texto de la 3.0);
+# «conflicto»: llegó la versión con que se abrió el formulario y otra persona cambió la fila después (409).
+Resultado = Literal["hecho", "no_visible", "sin_permiso", "conflicto"]
+# Ediciones a la vez (PR #254): tipos cuya actualización puede llevar la versión (``updated_at``) con que se abrió el
+# formulario, como ``guardar(tipo, datos, id, version)`` de la 3.0 (``frontend/src/datos/supabase/index.ts``,
+# ``guardar``: ``conVersion`` solo para plan, hallazgo y acción).
+TIPOS_CON_VERSION: Final[frozenset[str]] = frozenset({"plan", "hall", "acc"})
 
 # Textos de errorPlanes (index.ts:118-121) y errorRequerimiento (index.ts:102-103).
 MENSAJE_HALLAZGO_REPETIDO: Final = "Ya existe un hallazgo con ese número en el plan"
@@ -77,6 +82,13 @@ MENSAJE_FECHA_HORA: Final = "La fecha y hora debe ser ISO 8601 con zona horaria"
 MENSAJE_IDENTIFICADOR: Final = "El identificador no es válido"
 MENSAJE_NUMERO: Final = "Se esperaba un número"
 MENSAJE_NO_NULO: Final = "El campo {columna} no puede quedar vacío"
+MENSAJE_SIN_VERSION: Final = "Este registro no se guarda con versión"
+# Texto EXACTO de ``MENSAJE_CONFLICTO`` de la 3.0 (``frontend/src/datos/contratos/index.ts``); la prueba
+# ``test_el_conflicto_tiene_el_texto_de_la_3_0`` lo compara con ese archivo.
+MENSAJE_CONFLICTO: Final = (
+    "Otra persona cambió este registro después de que usted lo abrió. No se guardó su cambio para no borrar el de "
+    "ella: cierre la ventana, revise los datos actualizados y vuelva a hacer su cambio."
+)
 
 MENSAJES_DE_RESTRICCION: Final[dict[str, str]] = {
     "pm_hallazgos_numero_unq": MENSAJE_HALLAZGO_REPETIDO,  # 13_planes_mejoramiento.sql:58
@@ -264,12 +276,27 @@ def valores_para_bd(tipo: Tipo, recibidos: Mapping[str, object]) -> dict[str, ob
     return {nombre: valor_para_bd(columnas[nombre], valor) for nombre, valor in recibidos.items()}
 
 
+def version_para_bd(tipo: Tipo, version: datetime | None) -> datetime | None:
+    """La versión (``updated_at``) con que se abrió el formulario. Solo plan, hallazgo y acción (como la 3.0) y con zona
+    horaria (la 3.0 manda la que leyó, que la trae). ``None``: se guarda sin comparar, como hasta ahora."""
+    if version is None:
+        return None
+    if tipo not in TIPOS_CON_VERSION:
+        raise DatosRechazados(MENSAJE_SIN_VERSION)
+    if version.tzinfo is None:
+        raise DatosRechazados(MENSAJE_FECHA_HORA)
+    return version
+
+
 @dataclass(frozen=True, slots=True)
 class Cambio:
-    """Una escritura: el tipo y los valores YA convertidos para la base (solo las columnas que llegaron)."""
+    """Una escritura: el tipo y los valores YA convertidos para la base (solo las columnas que llegaron). ``version``:
+    el ``updated_at`` con que se abrió el formulario (solo plan, hallazgo y acción); si llega, la base actualiza la fila
+    solo si sigue con esa versión (ediciones a la vez, PR #254)."""
 
     tipo: Tipo
     valores: Mapping[str, object]
+    version: datetime | None = None
 
 
 class RepositorioEscrituraPlanes(Protocol):
@@ -278,7 +305,8 @@ class RepositorioEscrituraPlanes(Protocol):
         ...
 
     async def actualizar(self, cambio: Cambio, registro_id: str) -> Resultado:
-        """``update`` de SOLO las columnas recibidas, como el usuario."""
+        """``update`` de SOLO las columnas recibidas, como el usuario; con ``cambio.version``, solo si la fila sigue con
+        esa versión (si otra persona la cambió: «conflicto»)."""
         ...
 
     async def eliminar(self, tipo: TipoBorrable, registro_id: str) -> Resultado:

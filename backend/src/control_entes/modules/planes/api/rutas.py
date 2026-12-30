@@ -22,10 +22,11 @@ lee las columnas del 43 (quién firmó): la base a la que se conecte debe tener 
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Annotated, Any, Final
 from uuid import UUID
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, Query, Request, Response
 from pydantic import BaseModel, ConfigDict
 
 from control_entes.core.permisos import ContextoAcceso, acceso_cualquier_rol, acceso_roles, sesion_de
@@ -406,10 +407,29 @@ async def _crear(request: Request, contexto: ContextoAcceso, tipo: Tipo, cuerpo:
 
 
 async def _actualizar(
-    request: Request, contexto: ContextoAcceso, tipo: Tipo, registro: UUID, cuerpo: BaseModel
+    request: Request,
+    contexto: ContextoAcceso,
+    tipo: Tipo,
+    registro: UUID,
+    cuerpo: BaseModel,
+    version: datetime | None = None,
 ) -> Guardado:
-    hecho = await escrituras.actualizar(_escrituras(request, contexto), tipo, str(registro), recibidos(cuerpo))
+    hecho = await escrituras.actualizar(_escrituras(request, contexto), tipo, str(registro), recibidos(cuerpo), version)
     return Guardado(id=hecho)
+
+
+# Ediciones a la vez (PR #254): el ``updated_at`` que tenía el registro al abrir el formulario. Va en la dirección
+# (es una fecha, AD-34) y no en el cuerpo, que solo trae columnas. Sin ella se guarda como siempre; con ella, si otra
+# persona cambió el registro después, 409 con el texto de la 3.0 y no se guarda nada.
+Version = Annotated[
+    datetime | None,
+    Query(
+        description=(
+            "`updated_at` del registro cuando se abrió el formulario (ISO 8601 con zona). Si ya no coincide, no se "
+            "guarda y responde 409"
+        )
+    ),
+]
 
 
 @router.post("", status_code=201, response_model=Guardado, summary="Crea un plan (admin, control interno)")
@@ -425,8 +445,9 @@ async def actualizar_plan(
     plan_id: UUID,
     cuerpo: PlanCambios,
     contexto: Annotated[ContextoAcceso, acceso_roles(*_SUPERVISA)],
+    version: Version = None,
 ) -> Guardado:
-    return await _actualizar(request, contexto, "plan", plan_id, cuerpo)
+    return await _actualizar(request, contexto, "plan", plan_id, cuerpo, version)
 
 
 @router.delete(
@@ -477,8 +498,9 @@ async def actualizar_hallazgo(
     hallazgo_id: UUID,
     cuerpo: HallazgoCambios,
     contexto: Annotated[ContextoAcceso, acceso_roles(*_FORMULA)],
+    version: Version = None,
 ) -> Guardado:
-    return await _actualizar(request, contexto, "hall", hallazgo_id, cuerpo)
+    return await _actualizar(request, contexto, "hall", hallazgo_id, cuerpo, version)
 
 
 @router.delete(
@@ -532,8 +554,9 @@ async def actualizar_accion(
     accion_id: UUID,
     cuerpo: AccionCambios,
     contexto: Annotated[ContextoAcceso, acceso_roles(*_FORMULA)],
+    version: Version = None,
 ) -> Guardado:
-    return await _actualizar(request, contexto, "acc", accion_id, cuerpo)
+    return await _actualizar(request, contexto, "acc", accion_id, cuerpo, version)
 
 
 @router.delete(

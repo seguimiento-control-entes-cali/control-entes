@@ -30,6 +30,7 @@ from control_entes.core.bd import crear_pool
 from control_entes.main import crear_app
 from control_entes.modules.planes.dominio.escrituras import (
     MENSAJE_ACCION_AJENA,
+    MENSAJE_CONFLICTO,
     MENSAJE_FECHAS_ACCION,
     MENSAJE_HALLAZGO_REPETIDO,
     MENSAJE_NO_EXISTE,
@@ -869,3 +870,95 @@ async def test_cerrar_un_plan_exige_el_motivo_y_anota_quien(e: Entorno) -> None:
     fila = await e.fila("pm_planes", PF)
     assert fila is not None
     assert (fila["cierre_motivo"], fila["cierre_por"], fila["cierre_at"]) == (None, None, None)
+
+
+# --- ediciones a la vez: la versión (PR #254, pendiente «antes de encender el grupo planes») ------------------------
+
+
+async def _version(e: Entorno, tabla: str, registro: str) -> str:
+    fila = await e.fila(tabla, registro)
+    assert fila is not None
+    return str(fila["updated_at"])
+
+
+async def test_plan_con_la_version_vigente_se_guarda_y_con_una_vieja_es_409_sin_cambiar_nada(e: Entorno) -> None:
+    r = await e.cliente.post(f"{API}", json=_plan(ejercicio="PRUEBA · plan para la versión"), headers=e.h("admin"))
+    assert r.status_code == 201, r.text
+    plan = r.json()["id"]
+    abierta = await _version(e, "pm_planes", plan)
+    # Otra persona guarda primero con la versión vigente: pasa y la versión cambia
+    r = await e.cliente.put(
+        f"{API}/{plan}",
+        params={"version": abierta},
+        json={"observaciones": "Cambio de Control Interno"},
+        headers=e.h("ci"),
+    )
+    assert r.status_code == 200, r.text
+    assert await _version(e, "pm_planes", plan) != abierta
+    antes = await e.fila("pm_planes", plan)
+    auditoria = await e.auditoria()
+    # El Super administrador guarda con la versión que abrió (ya vieja): no pisa el cambio de Control Interno
+    r = await e.cliente.put(
+        f"{API}/{plan}", params={"version": abierta}, json={"observaciones": "Cambio del admin"}, headers=e.h("admin")
+    )
+    _error(r, 409, MENSAJE_CONFLICTO)
+    assert r.json()["codigo"] == "conflicto"
+    assert await e.fila("pm_planes", plan) == antes
+    assert await e.auditoria() == auditoria
+    # Sin versión se guarda como siempre (datos viejos o pantallas que no la mandan)
+    r = await e.cliente.put(f"{API}/{plan}", json={"observaciones": "Sin versión"}, headers=e.h("admin"))
+    assert r.status_code == 200, r.text
+
+
+async def test_hallazgo_y_accion_con_version_vieja_son_409(e: Entorno) -> None:
+    # Control Interno corrige la descripción de un hallazgo propio de esta prueba con la versión vigente y luego con la
+    # vieja (no se toca HV, que usan otras pruebas)
+    r = await e.cliente.post(f"{API}/hallazgos", json=_hallazgo(numero="V1", orden=90), headers=e.h("ci"))
+    assert r.status_code == 201, r.text
+    hallazgo = r.json()["id"]
+    abierta = await _version(e, "pm_hallazgos", hallazgo)
+    r = await e.cliente.put(
+        f"{API}/hallazgos/{hallazgo}",
+        params={"version": abierta},
+        json={"descripcion": "PRUEBA · descripción corregida"},
+        headers=e.h("ci"),
+    )
+    assert r.status_code == 200, r.text
+    r = await e.cliente.put(
+        f"{API}/hallazgos/{hallazgo}",
+        params={"version": abierta},
+        json={"descripcion": "PRUEBA · otra"},
+        headers=e.h("ci"),
+    )
+    _error(r, 409, MENSAJE_CONFLICTO)
+    fila = await e.fila("pm_hallazgos", hallazgo)
+    assert fila is not None
+    assert fila["descripcion"] == "PRUEBA · descripción corregida"
+    # La acción: la observación de Control Interno
+    abierta = await _version(e, "pm_acciones", AE)
+    r = await e.cliente.put(
+        f"{API}/acciones/{AE}", params={"version": abierta}, json={"obs_ci": "Primera observación"}, headers=e.h("ci")
+    )
+    assert r.status_code == 200, r.text
+    r = await e.cliente.put(
+        f"{API}/acciones/{AE}", params={"version": abierta}, json={"obs_ci": "Segunda observación"}, headers=e.h("ci")
+    )
+    _error(r, 409, MENSAJE_CONFLICTO)
+    fila = await e.fila("pm_acciones", AE)
+    assert fila is not None
+    assert fila["obs_ci"] == "Primera observación"
+
+
+async def test_version_de_lo_que_no_existe_o_no_se_ve_es_404_y_mal_escrita_422(e: Entorno) -> None:
+    version = await _version(e, "pm_acciones", AE)
+    r = await e.cliente.put(
+        f"{API}/acciones/{INEXISTENTE}", params={"version": version}, json={"obs_ci": "x"}, headers=e.h("ci")
+    )
+    _error(r, 404, MENSAJE_NO_EXISTE)
+    # La otra dependencia no ve la acción: 404, sin revelar si la versión coincide
+    r = await e.cliente.put(
+        f"{API}/acciones/{AE}", params={"version": version}, json={"meta": "x"}, headers=e.h("secB")
+    )
+    _error(r, 404, MENSAJE_NO_EXISTE)
+    r = await e.cliente.put(f"{API}/acciones/{AE}", params={"version": "ayer"}, json={"obs_ci": "x"}, headers=e.h("ci"))
+    assert r.status_code == 422, r.text
