@@ -36,15 +36,22 @@ const aniosConDatos = (rs: readonly { data?: Requerimiento[]; isPending: boolean
  * el contrato del backend. Se decide UNA vez: si después llegan datos de un año más nuevo, la pantalla no salta sola
  * (el aviso «Hay N abiertos de …» ofrece cambiar).
  */
-export function ProveedorVigencia({ children }: { children: ReactNode }) {
+export function ProveedorVigencia({ children, activa = true }: { children: ReactNode; activa?: boolean }) {
   const { requerimientos } = useDatos();
   const anios = useMemo(() => vigenciasAbiertos(), []);
-  const listas = useQueries({
-    queries: anios.map(v => ({ queryKey: ['requerimientos', v], queryFn: () => requerimientos.lista(v) })),
-    combine: aniosConDatos
-  });
   const [elegida, cambiar] = useState<number | null>(null);
   const [inicial, fijarInicial] = useState<number | null>(null);
+  // Las listas se piden SOLO mientras falta decidir y en una pantalla con vigencia (`activa`, la pone el Marco con
+  // VISTAS_CON_VIGENCIA): el proveedor envuelve TODA la aplicación, así que sin esto el Centro de mando, Planes o
+  // Directorio pedirían las 6 listas al entrar y otra vez cada vez que se vuelve a la ventana (validación PR #292).
+  const listas = useQueries({
+    queries: anios.map(v => ({
+      queryKey: ['requerimientos', v],
+      queryFn: () => requerimientos.lista(v),
+      enabled: activa && inicial === null && elegida === null
+    })),
+    combine: aniosConDatos
+  });
   // Se fija durante el render, una sola vez, cuando ya respondieron todas las listas (con datos o con error)
   if (inicial === null && !listas.pendiente) fijarInicial(vigenciaPorDefecto(listas.anios));
   const decidiendo = elegida === null && inicial === null && listas.pendiente;

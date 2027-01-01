@@ -96,9 +96,11 @@ describe('validación PR #250 · borde del año en hora de Colombia', () => {
     expect((await tarjetasAlertas()).some(t => t.includes('2026EE'))).toBe(true);
     expect((await opcionesCarga()).some(o => o.startsWith('2026EE'))).toBe(true);
     fireEvent.click(menu().getByRole('link', { name: 'Requerimientos' }));
-    await screen.findByRole('table', { name: 'Requerimientos de la vigencia' });
+    const tabla = await screen.findByRole('table', { name: 'Requerimientos de la vigencia' });
     const sel = screen.getByLabelText('Vigencia') as HTMLSelectElement;
     expect(sel.value).toBe('2026');
+    // Validación PR #292: los abiertos de 2026 están EN la tabla (antes se llegaba a ellos con «Ver vigencia 2026»)
+    expect(within(tabla).getAllByText(/^2026EE/).length).toBeGreaterThan(0);
     expect([...sel.options].map(o => o.value)).toContain('2027');
     expect(screen.queryByRole('button', { name: 'Ver vigencia 2026' })).toBeNull();
   });

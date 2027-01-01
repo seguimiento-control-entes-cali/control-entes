@@ -129,7 +129,7 @@ export function Marco({
   };
 
   return (
-    <ProveedorVigencia>
+    <ProveedorVigencia activa={(VISTAS_CON_VIGENCIA as readonly string[]).includes(vista)}>
       <div className={'app' + (abierto ? ' open' : '') + (contraido ? ' collapsed' : '')}>
         <aside className="sidebar">
           <div className="brand">
