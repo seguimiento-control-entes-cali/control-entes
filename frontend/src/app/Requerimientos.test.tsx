@@ -1,11 +1,19 @@
 // @vitest-environment jsdom
 // Módulo operativo en la demo: Tablero y métricas, selector de vigencia, Requerimientos (filtros, detalle y Nuevo).
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient } from '@tanstack/react-query';
 import { App } from './App';
 import { arrancar } from './arranque';
 import { anioActual } from '../dominio/vigencias';
+
+// Fecha fija (solo Date; los temporizadores siguen reales): la semilla de la demo radica sus requerimientos entre 2 y
+// 60 días antes de «hoy», así que en los primeros días de enero quedaban en el año anterior y estas pruebas, que
+// esperan los de la vigencia en curso, fallaban (publicación del 1-ene-2027). El cambio de año lo prueba aparte
+// src/app/VigenciaCambioDeAnio.test.tsx.
+vi.useFakeTimers({ toFake: ['Date'] });
+vi.setSystemTime(new Date('2026-07-15T17:00:00Z'));
+afterAll(() => vi.useRealTimers());
 
 const montar = () => {
   window.location.hash = '';

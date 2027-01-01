@@ -1,8 +1,16 @@
 // Requerimientos: demostración (permisos como la RLS) y Supabase simulado (páginas de 1000 y errores de la 2.x).
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { crearDatos } from '../src/datos/index';
 import { CLAVE_DEMO, CODIGO_DEMO } from '../src/datos/demo';
 import { datosSupabase, errorRequerimiento } from '../src/datos/supabase';
+
+// Fecha fija (solo Date; los temporizadores siguen reales): la semilla de la demo radica sus requerimientos entre 2 y
+// 60 días antes de «hoy», así que en los primeros días de enero quedaban en el año anterior y estas pruebas, que
+// esperan los de la vigencia en curso, fallaban (publicación del 1-ene-2027). El cambio de año lo prueba aparte
+// src/app/VigenciaCambioDeAnio.test.tsx.
+vi.useFakeTimers({ toFake: ['Date'] });
+vi.setSystemTime(new Date('2026-07-15T17:00:00Z'));
+afterAll(() => vi.useRealTimers());
 
 const Y = new Date().getFullYear();
 const demo = () => crearDatos({ variante: 'demo', supabaseUrl: '', supabaseAnonKey: '' });

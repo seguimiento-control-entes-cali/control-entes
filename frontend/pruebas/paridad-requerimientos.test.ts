@@ -1,6 +1,6 @@
 // Paridad con la 2.x · módulo operativo (Tablero y Requerimientos), con el código REAL de la 2.x: decorate, counts,
 // diasTxt y vTablero (src/js/02, 05 y 07). Mismos requerimientos (la semilla de la demo) en las dos versiones.
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import cargarApp from '../../tests/cargar-app.cjs';
 import { semillaRequerimientos } from '../src/datos/demo/requerimientos-semilla';
 import { DEPENDENCIAS_DEMO, ENTES_DEMO } from '../src/datos/demo/catalogos-semilla';
@@ -13,6 +13,14 @@ import {
   validarNuevo,
   type Requerimiento
 } from '../src/dominio/requerimientos';
+
+// Fecha fija (solo Date; los temporizadores siguen reales): la semilla de la demo radica sus requerimientos entre 2 y
+// 60 días antes de «hoy», así que en los primeros días de enero quedaban en el año anterior y estas pruebas, que
+// esperan los de la vigencia en curso, fallaban (publicación del 1-ene-2027). El cambio de año lo prueba aparte
+// src/app/VigenciaCambioDeAnio.test.tsx.
+vi.useFakeTimers({ toFake: ['Date'] });
+vi.setSystemTime(new Date('2026-07-15T17:00:00Z'));
+afterAll(() => vi.useRealTimers());
 
 const dos = (n: number) => String(n).padStart(2, '0');
 const d = new Date();

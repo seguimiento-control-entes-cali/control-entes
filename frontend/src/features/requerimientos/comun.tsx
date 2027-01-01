@@ -10,15 +10,46 @@ import {
   type RequerimientoVivo
 } from '../../dominio/requerimientos';
 import { ETIQUETA_SEMAFORO, type Semaforo } from '../../dominio/semaforo';
-import { anioActual, vigenciasAbiertos, vigenciasDeDatos } from '../../dominio/vigencias';
+import { anioActual, vigenciaPorDefecto, vigenciasAbiertos, vigenciasDeDatos } from '../../dominio/vigencias';
 import { Icono } from '../../shared/ui';
 import { useDatos } from '../sesion/contexto';
 
-const ContextoVigencia = createContext<{ vigencia: number; cambiar: (v: number) => void } | null>(null);
+const ContextoVigencia = createContext<{
+  vigencia: number;
+  cambiar: (v: number) => void;
+  /** true mientras se averigua con qué vigencia se abre (todavía no se eligió ninguna en el selector). */
+  decidiendo: boolean;
+} | null>(null);
 
+/** Años que tienen al menos un requerimiento (función fija para useQueries, igual que unirListas). */
+const aniosConDatos = (rs: readonly { data?: Requerimiento[]; isPending: boolean }[]) => ({
+  anios: rs.flatMap(r => (r.data ?? []).map(x => x.vigencia)),
+  pendiente: rs.some(r => r.isPending)
+});
+
+/**
+ * Vigencia elegida en la barra superior. Se abre en la vigencia MÁS RECIENTE QUE TIENE REQUERIMIENTOS
+ * (`vigenciaPorDefecto`, la misma regla del histórico): el 1 de enero, mientras no se registre ni se cargue nada del
+ * año nuevo, Tablero, Requerimientos y Reportes siguen en el año anterior en vez de abrir vacíos; el año en curso
+ * sigue en el selector (`SelectorVigencia`). Para saberlo usa las mismas listas por vigencia que ya pide la barra
+ * superior (`useAbiertosTodasLasVigencias`, misma llave ['requerimientos', año]): ni peticiones nuevas ni cambios en
+ * el contrato del backend. Se decide UNA vez: si después llegan datos de un año más nuevo, la pantalla no salta sola
+ * (el aviso «Hay N abiertos de …» ofrece cambiar).
+ */
 export function ProveedorVigencia({ children }: { children: ReactNode }) {
-  const [vigencia, cambiar] = useState(() => anioActual());
-  const valor = useMemo(() => ({ vigencia, cambiar }), [vigencia]);
+  const { requerimientos } = useDatos();
+  const anios = useMemo(() => vigenciasAbiertos(), []);
+  const listas = useQueries({
+    queries: anios.map(v => ({ queryKey: ['requerimientos', v], queryFn: () => requerimientos.lista(v) })),
+    combine: aniosConDatos
+  });
+  const [elegida, cambiar] = useState<number | null>(null);
+  const [inicial, fijarInicial] = useState<number | null>(null);
+  // Se fija durante el render, una sola vez, cuando ya respondieron todas las listas (con datos o con error)
+  if (inicial === null && !listas.pendiente) fijarInicial(vigenciaPorDefecto(listas.anios));
+  const decidiendo = elegida === null && inicial === null && listas.pendiente;
+  const vigencia = elegida ?? inicial ?? anioActual();
+  const valor = useMemo(() => ({ vigencia, cambiar, decidiendo }), [vigencia, decidiendo]);
   return <ContextoVigencia.Provider value={valor}>{children}</ContextoVigencia.Provider>;
 }
 export function useVigencia() {
@@ -76,7 +107,7 @@ function useDecoracion() {
 /** Requerimientos de la vigencia elegida, con su semáforo (la base ya limita a secretario y enlace por RLS). */
 export function useRequerimientosVivos() {
   const { requerimientos } = useDatos();
-  const { vigencia } = useVigencia();
+  const { vigencia, decidiendo } = useVigencia();
   const lista = useQuery({
     queryKey: ['requerimientos', vigencia],
     queryFn: () => requerimientos.lista(vigencia)
@@ -90,7 +121,7 @@ export function useRequerimientosVivos() {
     vigencia,
     vivos,
     ...resto,
-    cargando: lista.isPending || cargando,
+    cargando: decidiendo || lista.isPending || cargando,
     error: lista.error as Error | null
   };
 }
