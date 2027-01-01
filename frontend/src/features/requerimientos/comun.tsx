@@ -163,6 +163,32 @@ export function useAbiertosTodasLasVigencias() {
 }
 
 /**
+ * Anotación de Tablero y Requerimientos (pedido de Erika, 1-ene-2027): si la vigencia elegida es el año en curso y
+ * todavía no tiene requerimientos, pero el año anterior sí, explica por qué está vacía y dónde consultar el anterior.
+ * El selector de la barra superior se llama «Vigencia» (SelectorVigencia: title y aria-label «Vigencia», opciones
+ * «Vigencia AAAA»). Mismo diseño que el aviso de otras vigencias (banner).
+ */
+export function AvisoAnioNuevoSinDatos() {
+  const { vigencia, vivos, cargando, error } = useRequerimientosVivos();
+  const todas = useAbiertosTodasLasVigencias();
+  const anterior = vigencia - 1;
+  const hayAnterior = todas.vivos.some(r => r.vigencia === anterior);
+  if (vigencia !== anioActual() || cargando || error || vivos.length || todas.cargando || !hayAnterior)
+    return null;
+  return (
+    <div className="banner" role="note" id="avisoAnioNuevo">
+      <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+        <Icono nombre="fa-circle-info" />
+        <span>
+          Por ser año nuevo, aún no hay requerimientos de {vigencia}. Para consultar {anterior}, elíjalo en el
+          selector <b>Vigencia</b> de la parte de arriba.
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/**
  * Aviso de Tablero y Requerimientos: «Hay N abiertos de 2026 · Ver vigencia 2026» por cada vigencia distinta de la
  * elegida que tiene requerimientos abiertos.
  */

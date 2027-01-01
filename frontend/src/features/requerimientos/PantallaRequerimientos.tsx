@@ -27,6 +27,7 @@ import { CerrarConOrfeo } from './CerrarConOrfeo';
 import { useDatos } from '../sesion/contexto';
 import {
   AvisoAbiertosOtrasVigencias,
+  AvisoAnioNuevoSinDatos,
   PildoraSemaforo,
   PUEDE_CERRAR,
   PUEDE_REGISTRAR,
@@ -451,6 +452,7 @@ export function PantallaRequerimientos({ perfil, demo = false }: { perfil: Perfi
   const cerrar = (r: RequerimientoVivo) => ir('/carga', { state: { id: r.id } });
   return (
     <>
+      <AvisoAnioNuevoSinDatos />
       <AvisoAbiertosOtrasVigencias />
       <div className="toolbar">
         <div className="grow">

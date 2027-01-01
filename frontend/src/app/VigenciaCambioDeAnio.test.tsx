@@ -41,6 +41,27 @@ const fecha = (iso: string) => {
 };
 const selector = () => screen.getByRole('combobox', { name: 'Vigencia' }) as HTMLSelectElement;
 const opciones = () => [...selector().options].map(o => o.value);
+const nota = () => document.getElementById('avisoAnioNuevo')?.textContent ?? null;
+const NOTA_2027 =
+  'Por ser año nuevo, aún no hay requerimientos de 2027. Para consultar 2026, elíjalo en el selector Vigencia de la parte de arriba.';
+const filasDe2024: Requerimiento[] = [
+  {
+    id: 'anio-2024-1',
+    radicado: '2024EE000001',
+    vigencia: 2024,
+    ente_id: 2,
+    dependencia_id: 15,
+    asunto: 'Caso ficticio de 2024',
+    fecha_radicacion: '2024-03-01',
+    fecha_limite: '2024-03-22',
+    estado: 'cerrado',
+    orfeo_salida: '2024412301000001',
+    fecha_cierre: '2024-03-20',
+    soporte_path: null,
+    soporte_hash: null,
+    escalado_at: null
+  }
+];
 const kpi = (n: string) => Number(screen.getByText(n).nextElementSibling?.textContent ?? 'NaN');
 
 afterEach(() => {
@@ -59,6 +80,12 @@ describe('cambio de año · vigencia con que abren Tablero y Requerimientos', ()
     expect(selector().value).toBe('2026');
     expect(opciones()).toContain('2027');
     expect(opciones()).toContain('2026');
+    expect(nota()).toBeNull(); // 2026 tiene datos: sin anotación
+    // Tablero en 2027 (vacío): la anotación dice por qué y dónde consultar 2026
+    fireEvent.change(selector(), { target: { value: '2027' } });
+    await waitFor(() => expect(nota()).toBe(NOTA_2027));
+    fireEvent.change(selector(), { target: { value: '2026' } });
+    await waitFor(() => expect(nota()).toBeNull());
 
     fireEvent.click(menu().getByRole('link', { name: 'Requerimientos' }));
     const tabla = await screen.findByRole('table', { name: 'Requerimientos de la vigencia' });
@@ -69,6 +96,7 @@ describe('cambio de año · vigencia con que abren Tablero y Requerimientos', ()
     // El año nuevo se puede elegir (vacío, sin error)
     fireEvent.change(selector(), { target: { value: '2027' } });
     expect(await screen.findByText(/0 de 0 requerimientos · vigencia 2027/)).toBeTruthy();
+    await waitFor(() => expect(nota()).toBe(NOTA_2027));
   });
 
   it('1-ene-2027, con un requerimiento ya registrado de 2027: abre en 2027', async () => {
@@ -100,6 +128,7 @@ describe('cambio de año · vigencia con que abren Tablero y Requerimientos', ()
     const tabla = await screen.findByRole('table', { name: 'Requerimientos de la vigencia' });
     expect(await within(tabla).findByText('2027EE000001')).toBeTruthy();
     expect(selector().value).toBe('2027');
+    expect(nota()).toBeNull(); // el año en curso ya tiene datos
   });
 
   it('sin ningún requerimiento en las vigencias recientes: abre en el año en curso', async () => {
@@ -109,5 +138,35 @@ describe('cambio de año · vigencia con que abren Tablero y Requerimientos', ()
     fireEvent.click(menu().getByRole('link', { name: 'Requerimientos' }));
     await screen.findByRole('table', { name: 'Requerimientos de la vigencia' });
     expect(selector().value).toBe('2027');
+    expect(nota()).toBeNull(); // el año anterior tampoco tiene datos: no se promete nada
+  });
+
+  it('1-ene-2028: la anotación nombra el año anterior real (2027), no uno escrito a mano', async () => {
+    fecha('2028-01-01T17:00:00Z');
+    montar();
+    await entrar();
+    fireEvent.click(menu().getByRole('link', { name: 'Requerimientos' }));
+    await screen.findByRole('table', { name: 'Requerimientos de la vigencia' });
+    expect(selector().value).toBe('2027');
+    fireEvent.change(selector(), { target: { value: '2028' } });
+    await waitFor(() =>
+      expect(nota()).toBe(
+        'Por ser año nuevo, aún no hay requerimientos de 2028. Para consultar 2027, elíjalo en el selector Vigencia de la parte de arriba.'
+      )
+    );
+  });
+
+  it('una vigencia ANTERIOR vacía no muestra la anotación de año nuevo (solo aplica al año en curso)', async () => {
+    fecha('2027-01-01T17:00:00Z');
+    // 2025 sin datos y 2024 con datos: elegir 2025 no debe decir «por ser año nuevo»
+    montar((v, filas) => (v === 2025 ? [] : v === 2024 ? filasDe2024 : filas));
+    await entrar();
+    fireEvent.click(menu().getByRole('link', { name: 'Requerimientos' }));
+    await screen.findByRole('table', { name: 'Requerimientos de la vigencia' });
+    fireEvent.change(selector(), { target: { value: '2025' } });
+    expect(await screen.findByText(/0 de 0 requerimientos · vigencia 2025/)).toBeTruthy();
+    expect(nota()).toBeNull();
+    fireEvent.change(selector(), { target: { value: '2027' } });
+    await waitFor(() => expect(nota()).toBe(NOTA_2027));
   });
 });
