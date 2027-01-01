@@ -2,7 +2,12 @@
 // list-row, bar, pill, empty).
 import { resumenTablero, textoDias } from '../../dominio/requerimientos';
 import { Aviso, Icono } from '../../shared/ui';
-import { AvisoAbiertosOtrasVigencias, PildoraSemaforo, useRequerimientosVivos } from './comun';
+import {
+  AvisoAbiertosOtrasVigencias,
+  AvisoAnioNuevoSinDatos,
+  PildoraSemaforo,
+  useRequerimientosVivos
+} from './comun';
 
 const nf = (n: number) => n.toLocaleString('es-CO');
 function Vacio({ icono, texto }: { icono: string; texto: string }) {
@@ -21,6 +26,7 @@ export function PantallaTablero() {
   const { k, pct, porEnte, proximos, porDependencia } = resumenTablero(vivos);
   return (
     <>
+      <AvisoAnioNuevoSinDatos />
       <AvisoAbiertosOtrasVigencias />
       <div className="grid g-kpi" style={{ marginBottom: 14 }}>
         <div className="card kpi">

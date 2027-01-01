@@ -3,7 +3,7 @@
 // columna «Ente». Causa: `.tbl td.mono` limita la celda a 20ch y no parte la línea (src/css/03-componentes.css y
 // src/css/14-planes-de-mejoramiento.css), así que el texto se sale a la columna vecina. Es el mismo arreglo del
 // Histórico (PR #267): clase `celda-recortada` (frontend/src/styles/base.css) con «…» y el número completo en title.
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient } from '@tanstack/react-query';
 import { App } from './App';
@@ -16,6 +16,14 @@ import fuenteHistorico from '../features/historico/PantallaHistorico.tsx?raw';
 import fuenteEvaluacion from '../features/planes/Evaluacion.tsx?raw';
 import fuenteImportar from '../features/planes/Importar.tsx?raw';
 import fuenteNorma from '../features/planes/Norma.tsx?raw';
+
+// Fecha fija (solo Date; los temporizadores siguen reales): la semilla de la demo radica sus requerimientos entre 2 y
+// 60 días antes de «hoy», así que en los primeros días de enero quedaban en el año anterior y estas pruebas, que
+// esperan los de la vigencia en curso, fallaban (publicación del 1-ene-2027). El cambio de año lo prueba aparte
+// src/app/VigenciaCambioDeAnio.test.tsx.
+vi.useFakeTimers({ toFake: ['Date'] });
+vi.setSystemTime(new Date('2026-07-15T17:00:00Z'));
+afterAll(() => vi.useRealTimers());
 
 afterEach(cleanup);
 

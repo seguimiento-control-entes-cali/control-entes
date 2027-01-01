@@ -87,21 +87,31 @@ describe('validación PR #250 · borde del año en hora de Colombia', () => {
     expect(screen.queryByRole('button', { name: /Ver vigencia/ })).toBeNull();
   });
 
-  it('1-ene-2027, 12:30 a. m. en Colombia: vigencia 2027 y los abiertos de 2026 siguen a la vista', async () => {
+  // Cambio del 1-ene-2027 (fix/vigencia-cambio-de-anio): sin datos del año nuevo, Requerimientos abre en 2026 (la
+  // vigencia más reciente con datos, como vigenciaPorDefecto) y 2027 sigue en el selector; antes abría 2027 vacío
+  it('1-ene-2027, 12:30 a. m. en Colombia: abre en 2026 (sin datos de 2027), 2027 está en el selector y los abiertos de 2026 siguen a la vista', async () => {
     fecha('2027-01-01T05:30:00Z');
     montar();
     await entrar();
     expect((await tarjetasAlertas()).some(t => t.includes('2026EE'))).toBe(true);
     expect((await opcionesCarga()).some(o => o.startsWith('2026EE'))).toBe(true);
     fireEvent.click(menu().getByRole('link', { name: 'Requerimientos' }));
-    await screen.findByRole('table', { name: 'Requerimientos de la vigencia' });
-    expect((screen.getByLabelText('Vigencia') as HTMLSelectElement).value).toBe('2027');
-    expect(await screen.findByRole('button', { name: 'Ver vigencia 2026' })).toBeTruthy();
+    const tabla = await screen.findByRole('table', { name: 'Requerimientos de la vigencia' });
+    const sel = screen.getByLabelText('Vigencia') as HTMLSelectElement;
+    expect(sel.value).toBe('2026');
+    // Validación PR #292: los abiertos de 2026 están EN la tabla (antes se llegaba a ellos con «Ver vigencia 2026»)
+    expect(within(tabla).getAllByText(/^2026EE/).length).toBeGreaterThan(0);
+    expect([...sel.options].map(o => o.value)).toContain('2027');
+    expect(screen.queryByRole('button', { name: 'Ver vigencia 2026' })).toBeNull();
   });
 
-  it.each(['2027-01-02T15:00:00Z', '2027-01-15T15:00:00Z'])(
-    '%s: un abierto de 2026 aparece en Alertas, Carga y el aviso de Requerimientos',
-    async iso => {
+  // El 2-ene la demo aún no tiene nada de 2027 (abre en 2026); el 15-ene ya tiene casos de 2027 (abre en 2027 y avisa)
+  it.each([
+    ['2027-01-02T15:00:00Z', '2026'],
+    ['2027-01-15T15:00:00Z', '2027']
+  ])(
+    '%s: un abierto de 2026 aparece en Alertas, Carga y en Requerimientos (abre en %s)',
+    async (iso, inicial) => {
       fecha(iso);
       montar([abierto(2026, '777001')]);
       await entrar();
@@ -109,9 +119,12 @@ describe('validación PR #250 · borde del año en hora de Colombia', () => {
       expect((await opcionesCarga()).some(o => o.startsWith('2026EE777001'))).toBe(true);
       fireEvent.click(menu().getByRole('link', { name: 'Requerimientos' }));
       await screen.findByRole('table', { name: 'Requerimientos de la vigencia' });
-      // El 2-ene la demo aún trae sus propios abiertos de 2026 (fechas relativas): el aviso los suma todos
-      expect(await screen.findByText(/requerimientos? abiertos? de 2026/)).toBeTruthy();
-      fireEvent.click(screen.getByRole('button', { name: 'Ver vigencia 2026' }));
+      expect((screen.getByLabelText('Vigencia') as HTMLSelectElement).value).toBe(inicial);
+      if (inicial === '2027') {
+        // La demo también trae sus propios abiertos de 2026 (fechas relativas): el aviso los suma todos
+        expect(await screen.findByText(/requerimientos? abiertos? de 2026/)).toBeTruthy();
+        fireEvent.click(screen.getByRole('button', { name: 'Ver vigencia 2026' }));
+      }
       const tabla = await screen.findByRole('table', { name: 'Requerimientos de la vigencia' });
       expect(await within(tabla).findByText('2026EE777001')).toBeTruthy();
     }
@@ -137,6 +150,8 @@ describe('validación PR #250 · borde del año en hora de Colombia', () => {
 
 describe('validación PR #250 · falla 2: se cierra el caso que se ve', () => {
   it('«Cerrar» desde Requerimientos llega con ESE caso; sin resultados no hay caso; al limpiar vuelve el mismo', async () => {
+    // Fecha fija: la semilla de la demo queda en el año anterior a comienzos de enero (publicación del 1-ene-2027)
+    fecha('2026-07-15T17:00:00Z');
     montar();
     await entrar();
     fireEvent.click(menu().getByRole('link', { name: 'Requerimientos' }));

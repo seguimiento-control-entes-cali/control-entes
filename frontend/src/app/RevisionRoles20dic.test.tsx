@@ -125,6 +125,8 @@ describe('Revisión por roles del 20-dic-2026', () => {
 
 describe('Revisión por roles del 20-dic-2026 · teclado', () => {
   it('falla 14: una fila de Requerimientos se abre con Enter', async () => {
+    // Fecha fija: la semilla de la demo queda en el año anterior a comienzos de enero (publicación del 1-ene-2027)
+    fecha('2026-07-15T17:00:00Z');
     montar();
     await entrar('admin.demo@cali.gov.co');
     fireEvent.click(menu().getByRole('link', { name: 'Requerimientos' }));
