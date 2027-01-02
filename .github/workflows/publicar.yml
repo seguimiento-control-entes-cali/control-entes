@@ -101,7 +101,7 @@ jobs:
           if grep -rqF "$ref" dist; then echo "La app de prueba trae la dirección de producción: no se publica"; exit 1; fi
           rm -rf ../dist/institucional/prueba
           cp -r dist ../dist/institucional/prueba
-      - uses: actions/configure-pages@v5
+      - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist/institucional
