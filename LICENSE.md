@@ -13,7 +13,9 @@ julio de 2026.
 
 De acuerdo con el artículo 30 de la Ley 23 de 1982, la autora conserva sobre la obra sus derechos morales, que son
 perpetuos, inalienables e irrenunciables. Entre ellos, el derecho a reivindicar en todo tiempo la paternidad de la
-obra y, en especial, a que se indique su nombre cuando la obra se use o se reproduzca.
+obra y, en especial, a que se indique su nombre cuando se realice cualquiera de los actos mencionados en el
+artículo 12 de esa ley. Según el último párrafo del artículo 91 de la misma ley, la autora ejerce estos derechos en
+cuanto su ejercicio no sea incompatible con los derechos y obligaciones de la entidad pública.
 
 ## Derechos patrimoniales
 
