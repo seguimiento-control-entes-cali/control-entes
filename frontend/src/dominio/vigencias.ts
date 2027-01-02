@@ -48,3 +48,14 @@ export const vigenciasAbiertos = (ahora: Date = new Date()): number[] => {
   const a = anioActual(ahora);
   return Array.from({ length: ANIOS_ATRAS_ABIERTOS + 1 }, (_, i) => a - i);
 };
+
+/**
+ * Vigencias en las que se buscan los requerimientos para enlazar el OFICIO DE REMISIÓN de un plan de mejoramiento
+ * (Planes: formulario del plan, importar, norma y tarjeta del oficio): el año en curso y el anterior. El informe final
+ * de una auditoría llega en un año y el plan se formula, importa o suscribe semanas después, muchas veces ya en el año
+ * nuevo: en enero el oficio es casi siempre del año anterior (y el 1 de enero aún no hay requerimientos del año nuevo).
+ */
+export const vigenciasOficios = (ahora: Date = new Date()): number[] => {
+  const a = anioActual(ahora);
+  return [a, a - 1];
+};
