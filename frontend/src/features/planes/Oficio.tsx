@@ -2,8 +2,8 @@
 // (pmAprobarModal/pmAprobar de la 2.x; nombre y cargo de quien firmó: script 43; las dos firmas del PM_01 y el plan
 // firmado que carga la dependencia: script 51) y notificar a la dependencia (pmNotifyModal/pmSendNotif) de la 2.x.
 // Mismo HTML y clases.
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { textoCorto } from '../../dominio/actividad';
 import {
@@ -13,7 +13,7 @@ import {
   normalizarCelular,
   normalizarCorreo
 } from '../../dominio/directorio';
-import { diasEntre, fechaColombia, formatoCorto } from '../../dominio/fechas';
+import { diasEntre, formatoCorto } from '../../dominio/fechas';
 import { firmantePorDefecto } from '../../dominio/configuracion';
 import { enlaceGmail, enlaceWhatsApp } from '../../dominio/notificaciones';
 import { fechaPlan, type DatosPlanes, type Plan } from '../../dominio/planes';
@@ -38,13 +38,37 @@ import { Icono, Modal, useAvisos } from '../../shared/ui';
 import { calcularSemaforo } from '../../dominio/semaforo';
 import { PildoraSemaforo } from '../requerimientos/comun';
 import { useDatos } from '../sesion/contexto';
+import { vigenciasOficios } from '../../dominio/vigencias';
 
-/** Requerimientos de la vigencia actual (S.reqs de la 2.x), para enlazar el oficio. */
-export function useOficios() {
+type ReqOficio = OficioReq & { orfeo_salida?: string | null };
+
+/** Une las listas de cada vigencia sin repetir (función fija: useQueries solo recalcula si cambia alguna lista). */
+const unirOficios = (rs: readonly { data?: readonly unknown[] }[]): ReqOficio[] => {
+  const vistos = new Set<string>();
+  const filas: ReqOficio[] = [];
+  for (const r of rs)
+    for (const x of (r.data ?? []) as ReqOficio[])
+      if (!vistos.has(String(x.id))) {
+        vistos.add(String(x.id));
+        filas.push(x);
+      }
+  return filas;
+};
+
+/**
+ * Requerimientos para enlazar el oficio de remisión (S.reqs de la 2.x): los del año en curso y los del anterior
+ * (`vigenciasOficios`), primero los del año en curso. Antes pedía solo el año en curso: el 1 de enero, sin
+ * requerimientos del año nuevo, la lista quedaba vacía y los planes enlazados a un oficio del año anterior dejaban de
+ * mostrarlo. Usa la misma llave ['requerimientos', año] que Tablero, Requerimientos y Alertas (comparte la caché) y la
+ * misma consulta por vigencia de siempre (sin cambios en el backend ni en su contrato).
+ */
+export function useOficios(): ReqOficio[] {
   const { requerimientos } = useDatos();
-  const vig = Number(fechaColombia(new Date()).slice(0, 4));
-  const q = useQuery({ queryKey: ['requerimientos', vig], queryFn: () => requerimientos.lista(vig) });
-  return (q.data ?? []) as unknown as (OficioReq & { orfeo_salida?: string | null })[];
+  const anios = useMemo(() => vigenciasOficios(), []);
+  return useQueries({
+    queries: anios.map(v => ({ queryKey: ['requerimientos', v], queryFn: () => requerimientos.lista(v) })),
+    combine: unirOficios
+  });
 }
 
 function diasTxt(d: number) {
