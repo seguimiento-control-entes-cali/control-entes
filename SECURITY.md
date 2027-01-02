@@ -43,4 +43,4 @@ planes de mejoramiento. Responsable: Oficina de la Secretaría Privada y Despach
   diseño). Ver `.gitignore` y `docs/`.
 - Revisión automática en GitHub Actions: Dependabot (`.github/dependabot.yml`), `npm audit`, `pip-audit` y Trivy
   (`.github/workflows/vulnerabilidades.yml`) y escáner de secretos gitleaks (`.github/workflows/secretos.yml`); detalle en
-  `docs/datic/SEGURIDAD.md` §8.
+  `docs/datic/SEGURIDAD.md` (repositorio privado control-entes-documentos) §8.

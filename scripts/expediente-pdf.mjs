@@ -1,6 +1,9 @@
 // Une los documentos del expediente DATIC en un HTML imprimible y lo convierte a PDF con Edge sin ventana.
 // Uso: node scripts/expediente-pdf.mjs docs/datic "docs/datic/Control de Entes - Documentacion tecnica para DATIC.pdf"
 // Requiere Microsoft Edge (ruta fija abajo). El HTML intermedio queda junto al PDF.
+// Desde el 2-ene-2027 los capítulos (docs/datic/*.md y docs/datic/pdf/*.md) y el PDF están en el repositorio PRIVADO
+// seguimiento-control-entes-cali/control-entes-documentos, con la misma ruta: se corre desde este repositorio dándole la
+// carpeta de una copia local del privado, p. ej. ../control-entes-documentos/docs/datic/pdf.
 // Sin dependencias: convierte el subconjunto de Markdown que usan los documentos (títulos, párrafos, listas,
 // tablas, bloques de código, citas, negrita, cursiva, código en línea y enlaces).
 // Diagramas Mermaid: si se da un tercer argumento con la ruta de mermaid.min.js (paquete npm «mermaid», instalado
@@ -254,7 +257,7 @@ CAPS.forEach(([archivo, titulo], k) => {
   const ids = [];
   const html = convertir(md, k + 1, ids);
   indice.push([k + 1, titulo, ids]);
-  cuerpo += `<section class="capitulo"><h1 id="cap${k + 1}">${k + 1}. ${esc(titulo)}</h1><div class="fuente">${resumida ? 'Versión detallada en el repositorio' : 'Archivo'}: docs/datic/${archivo}</div>${html}</section>`;
+  cuerpo += `<section class="capitulo"><h1 id="cap${k + 1}">${k + 1}. ${esc(titulo)}</h1><div class="fuente">${resumida ? 'Versión detallada en el repositorio privado control-entes-documentos' : 'Archivo'}: docs/datic/${archivo}</div>${html}</section>`;
 });
 const toc = indice
   .map(

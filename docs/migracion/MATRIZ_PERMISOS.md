@@ -7,7 +7,7 @@
 > **Fecha de revisión:** 1-dic-2026 · scripts `01` a `34` · preparada por el agente implementador (segunda tanda).
 > **Estado:** validada por el agente validador (2.ª tanda, 2-dic-2026) contra los scripts: muestreo de citas sin errores de
 > fondo; agregó las observaciones O6 y O7 (funciones que no rechazan una sesión con rol nulo). Ver la bitácora de
-> `docs/PLAN_EJECUCION_HOJA_DE_RUTA.md`.
+> `docs/PLAN_EJECUCION_HOJA_DE_RUTA.md` (repositorio privado control-entes-documentos).
 > **Nada de esto se ejecutó contra Supabase.** Describe lo que dicen los scripts; lo que haya hoy en producción se
 > compara con la huella del esquema (F4, pendiente de Erika).
 
@@ -30,7 +30,7 @@ permisos extra por defecto (ver la sección 10).
 
 ## 1. Las cinco reglas del backend (hoja de ruta, sección 2.2)
 
-Texto de la regla: `docs/HOJA_DE_RUTA_README.md:117-125`. Al lado, lo que ya cumple la base **hoy** y lo que el backend
+Texto de la regla: `docs/HOJA_DE_RUTA_README.md:117-125` (repositorio privado control-entes-documentos). Al lado, lo que ya cumple la base **hoy** y lo que el backend
 tiene que poner de su parte.
 
 1. **Negar por defecto.** Un endpoint sin regla de rol explícita responde 403.
@@ -55,8 +55,8 @@ tiene que poner de su parte.
    las políticas no dan acceso (`null in (...)` no es verdadero). El backend debe replicar esa regla: **sin segundo
    factor no hay rol de supervisión**. Las Edge Functions ya lo hacen (`supabase/functions/gestion-cuentas/index.ts:59-62`).
 4. **Una prueba automática por cada par endpoint × rol.** La matriz de la base (rol × tabla × operación) ya se prueba en
-   `tests/rls.test.mjs`; la hoja de ruta la cuenta como 89 verificaciones (`HOJA_DE_RUTA_README.md:121-123`) y la bitácora
-   de `docs/PLAN_EJECUCION_HOJA_DE_RUTA.md` registra 172 en la última corrida. El backend agrega la suya encima.
+   `tests/rls.test.mjs`; la hoja de ruta la cuenta como 89 verificaciones (`docs/HOJA_DE_RUTA_README.md:121-123` (repositorio privado control-entes-documentos)) y la bitácora
+   de `docs/PLAN_EJECUCION_HOJA_DE_RUTA.md` (repositorio privado control-entes-documentos) registra 172 en la última corrida. El backend agrega la suya encima.
    Esta matriz es la lista de casos: cada fila × cada rol no autorizado debe dar 403.
 5. **Todo intento denegado se registra** (rol, endpoint, hora), sin datos personales. *En la base:* hoy no se registran
    los rechazos de RLS; `registrar_error_app` (`17_respaldos_y_monitoreo.sql:50-60`) solo guarda errores de la app, con
@@ -82,7 +82,7 @@ tiene que poner de su parte.
 
 ## 2. Diferencias con la tabla «Quién escribe» de la hoja de ruta
 
-Tabla comparada: `docs/HOJA_DE_RUTA_README.md:129-137` (que a su vez dice «verificar contra las políticas reales antes de
+Tabla comparada: `docs/HOJA_DE_RUTA_README.md:129-137` (repositorio privado control-entes-documentos) (que a su vez dice «verificar contra las políticas reales antes de
 construir»). **No se cambió ese archivo**; las diferencias quedan anotadas aquí.
 
 | # | Fila de la hoja de ruta | Lo que dicen las políticas reales | Tipo |

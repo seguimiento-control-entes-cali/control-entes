@@ -1,7 +1,7 @@
 # Despliegue
 
 > Guía por versiones, escrita para la 2.x (retirada). **Para instalar la 3.0 desde cero o en otro servidor se sigue
-> [datic/INSTALACION_Y_MIGRACION.md](datic/INSTALACION_Y_MIGRACION.md)**; aquí quedan los detalles de cada pieza.
+> `docs/datic/INSTALACION_Y_MIGRACION.md` (repositorio privado control-entes-documentos)**; aquí quedan los detalles de cada pieza.
 
 ## 1. Base de datos (Supabase)
 
@@ -9,7 +9,7 @@
 todos los scripts de `supabase/` (hoy del 01 al 54, sin el 35) en una sola transacción, **salvo seis**: el 11 (datos reales, en
 `datos_privados/`), el 15 (ya no hace nada), el 21 y el 25 (programan las tareas: ejecutarlos aparte después, ver
 "Seguridad y resumen semanal" y "Aviso diario"), el 38 (cambia a diaria una tarea semanal ya existente; con el 21 actual no
-hace falta) y el 42 (cifrado del celular: exige crear antes `ce_clave_celular` en Vault, `docs/backend/SCRIPT_42_CIFRADO_CELULAR.md`). Esa lista de exclusiones está en `EXCLUIDOS`
+hace falta) y el 42 (cifrado del celular: exige crear antes `ce_clave_celular` en Vault, `docs/backend/SCRIPT_42_CIFRADO_CELULAR.md` (repositorio privado control-entes-documentos)). Esa lista de exclusiones está en `EXCLUIDOS`
 (`scripts/generar-instalador.mjs:24`) y el generador toma todos los archivos `NN_*.sql` que existan, así que cada
 script numerado nuevo entra solo, sin tocar el generador. Lo genera `node scripts/generar-instalador.mjs` a partir de
 los scripts; no se edita a mano.
@@ -77,7 +77,7 @@ Excel y PDF.
 
 **Cambiar de servidor.** Esto vale **solo para la 2.x, retirada**: se editaba `config.js`. La 3.0 fija la dirección al
 construirse y hoy solo acepta direcciones `https://<proyecto>.supabase.co`: llevarla a un servidor propio exige cambiar
-código, reconstruir y publicar (`docs/datic/INSTALACION_Y_MIGRACION.md` §2.2; `docs/datic/LIMITACIONES_Y_PENDIENTES.md`
+código, reconstruir y publicar (`docs/datic/INSTALACION_Y_MIGRACION.md` (repositorio privado control-entes-documentos) §2.2; `docs/datic/LIMITACIONES_Y_PENDIENTES.md` (repositorio privado control-entes-documentos)
 L-54).
 
 ```js
@@ -185,7 +185,7 @@ Editar `configuracion.json` con la Project URL y la clave pública (anon o publi
 
 Repositorio institucional (decidido el 3-nov-2026): organización de GitHub `seguimiento-control-entes-cali`,
 repositorio `control-entes`. Dirección pública de la app: https://seguimiento-control-entes-cali.github.io/control-entes/
-(antes https://sentisalud.github.io/control-entes/). El plan del traslado y su orden están en `docs/traslado/RETIRO_SENTISALUD.md`.
+(antes https://sentisalud.github.io/control-entes/). El plan del traslado y su orden están en `docs/traslado/RETIRO_SENTISALUD.md` (repositorio privado control-entes-documentos).
 
 1. Subir el repositorio a GitHub (sin `datos_privados/`, ya está en `.gitignore`).
 2. Settings > Pages > Build and deployment > Source: **GitHub Actions**.

@@ -26,7 +26,7 @@ tabla. Archivos: `.github/workflows/ensayo-recuperacion.yml`, `tests/recuperacio
 2. **Copia.** Llama a la función `respaldo` real, que la cifra con una frase creada en esa corrida. Los archivos se bajan con el
    mismo programa de la copia externa (`scripts/copia-externa.mjs`).
 3. **Pérdida.** Borra los contenedores y los discos del origen, y comprueba que no quedó nada.
-4. **Recuperación**, en un servidor vacío, con el orden de `docs/datic/INSTALACION_Y_MIGRACION.md` §5: base (00) → clave de los celulares y
+4. **Recuperación**, en un servidor vacío, con el orden de `docs/datic/INSTALACION_Y_MIGRACION.md` (repositorio privado control-entes-documentos) §5: base (00) → clave de los celulares y
    42 → cuentas → `restaurar.sql` → `restaurar-archivos.mjs`. Antes intenta abrir la copia con otra frase y una copia con un bit
    cambiado: las dos se deben rechazar. **Los permisos del servidor nuevo (roles de la base, RLS, permisos de las funciones y
    depósitos) salen del instalador `00_instalar_todo.sql`, no de la copia**: la copia solo trae datos. Si el instalador de ese

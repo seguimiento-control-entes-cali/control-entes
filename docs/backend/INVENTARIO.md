@@ -1,7 +1,7 @@
 # Inventario · Lo que hoy hace «de backend» Supabase
 
 > **Qué es:** la lista de todo lo que hoy resuelve Supabase (base, reglas, permisos, funciones, tareas y archivos) y que
-> el backend FastAPI deberá **cubrir o respetar**. Es la base de [DISENO_BACKEND.md](DISENO_BACKEND.md).
+> el backend FastAPI deberá **cubrir o respetar**. Es la base de `docs/backend/DISENO_BACKEND.md` (repositorio privado control-entes-documentos).
 > **Fecha:** 1-dic-2026 · **Rama:** `feat/backend-diseno` · **Autor:** agente arquitecto (Claude), a pedido de Erika.
 > **Regla:** cada dato lleva su fuente `archivo:línea`, leída en esta tarea. Lo que no se pudo comprobar dice
 > **«por verificar»**. Las líneas de las políticas son la línea del `create policy`; las de las funciones, la del
@@ -59,7 +59,7 @@ tablas. La 3.0 también detecta qué scripts están instalados y oculta funcione
 `pm_restauraciones.restaurado_por` (`20:259`).
 
 **Llaves compatibles agregadas por la Fase 1** (scripts 32 a 34, en el repositorio; en producción **por verificar**,
-paso B9 de `docs/PLAN_EJECUCION_HOJA_DE_RUTA.md:62`): columnas `dependencia_id`/`ente_id` y los disparadores
+paso B9 de `docs/PLAN_EJECUCION_HOJA_DE_RUTA.md:62` (repositorio privado control-entes-documentos)): columnas `dependencia_id`/`ente_id` y los disparadores
 `trg_hist_ids` (`32_ids_dependencia_ente.sql:133`), `trg_dir_ids` (`32:136`), `trg_notif_ids` (`32:139`),
 `trg_informes_ids` (`32:142`).
 

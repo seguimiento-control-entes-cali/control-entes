@@ -20,7 +20,7 @@ try {
       const f = faltantes(process.env);
       if (f.length) {
         const lista = f.join(', ');
-        console.log(`::error title=Faltan secretos o variables::No se corre el robot: falta ${lista}. Los crea el coordinador (docs/backend/PRUEBAS_APP_REAL.md §3).`);
+        console.log(`::error title=Faltan secretos o variables::No se corre el robot: falta ${lista}. Los crea el coordinador (repositorio privado control-entes-documentos, docs/backend/PRUEBAS_APP_REAL.md §3).`);
         console.error(`NO SE CORRE el robot de la app real. Falta: ${lista}.`);
         process.exit(1);
       }

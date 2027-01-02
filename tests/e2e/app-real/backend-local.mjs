@@ -32,7 +32,7 @@ export function revisarCadenaBd(valor, { local = false } = {}) {
   const no = motivo => {
     throw new FallaGuarda(`DETENIDO (CE_PRUEBA_BD_URL): ${motivo}`);
   };
-  if (!cadena) no('falta el secreto (docs/backend/GUIA_PRUEBA_REAL_B41.md).');
+  if (!cadena) no('falta el secreto (repositorio privado control-entes-documentos, docs/backend/GUIA_PRUEBA_REAL_B41.md).');
   if ([cadena, decodificar(cadena)].some(t => t.toLowerCase().includes(REF_PRODUCCION))) no('la cadena apunta a PRODUCCIÓN.');
   if (local) {
     if (nombraServidorReal(cadena)) no('con el destino «local», la cadena nombra un servidor real.');

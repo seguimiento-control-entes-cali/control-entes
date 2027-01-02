@@ -26,6 +26,14 @@ archivo que no se puede entregar) y nada se publica ni se envía a ninguna parte
 Con el repositorio al día y **sin cambios pendientes**: `node scripts/empaquetar-entrega.mjs`. Necesita las dependencias
 de la 3.0 (`npm ci` dentro de `frontend/`). El resultado queda en `build/` (esa carpeta nunca se sube a GitHub).
 
+**Documentos del repositorio privado.** El expediente técnico (PDF), `INSTALACION_Y_MIGRACION.md` y
+`LIMITACIONES_Y_PENDIENTES.md` están desde el 2-ene-2027 en el repositorio PRIVADO
+`seguimiento-control-entes-cali/control-entes-documentos` (misma ruta `docs/datic/…`). Para que el paquete los lleve, se da
+la carpeta de una copia local de ese repositorio: `CE_DOCUMENTOS_PRIVADOS=../control-entes-documentos node
+scripts/empaquetar-entrega.mjs`. Si falta uno de los tres, se detiene; pasan por la misma revisión de secretos, y el LEEME
+anota el commit del privado. Sin la variable (así corre el botón de GitHub, porque el artefacto de un repositorio público
+no debe llevar documentos privados), el paquete se arma sin ellos y el LEEME dice dónde están.
+
 ## 2. Qué contiene
 
 | Carpeta | Qué es |
@@ -35,7 +43,7 @@ de la 3.0 (`npm ci` dentro de `frontend/`). El resultado queda en `build/` (esa 
 | `3-base-de-datos/` | El instalador de la base (`00_instalar_todo.sql`, comprobado igual al del repositorio), la versión «como producción» y los scripts que se ejecutan aparte |
 | `4-funciones-supabase/` | Las 4 funciones del servidor (copias, cuentas, resumen semanal, avisos de planes) |
 | `5-backend/` | El `Dockerfile`, la lista de variables (`.env.example`) y dónde está la imagen del contenedor |
-| `6-documentos/` | Los 5 manuales (Word y PDF), el expediente técnico (PDF), las guías de instalación y de respaldos, los pendientes y esta guía |
+| `6-documentos/` | Los 5 manuales (Word y PDF), las guías de despliegue, del servidor y de respaldos, y esta guía; el expediente técnico (PDF), `INSTALACION_Y_MIGRACION.md` y los pendientes solo si se da `CE_DOCUMENTOS_PRIVADOS` (sección 1) |
 | `LEEME_ENTREGA.md` | El orden de instalación para la opción (a) y la (b), y la lista de variables y secretos: **solo los nombres**, dónde se ponen y quién los crea |
 | `MANIFIESTO_SHA256.txt` | La huella de cada archivo; en Linux, DATIC la comprueba con `sha256sum -c MANIFIESTO_SHA256.txt` |
 
@@ -72,23 +80,23 @@ construye (`frontend/vite.config.ts:10`); si se arma otro día, cambian sus arch
 
 ## 5. Qué falta para la opción (b): instalarla en un servidor de la Alcaldía
 
-Hoy **solo la opción (a) funciona sin desarrollo** (`docs/datic/INSTALACION_Y_MIGRACION.md:42`). Lo que el código amarra
+Hoy **solo la opción (a) funciona sin desarrollo** (`docs/datic/INSTALACION_Y_MIGRACION.md:42` (repositorio privado control-entes-documentos)). Lo que el código amarra
 hoy a Supabase en la nube, con su fuente:
 
 | # | Qué amarra | Dónde está | Qué haría falta |
 |---|---|---|---|
-| 1 | **Dirección solo `https://<20 letras>.supabase.co`** (hallazgo L-54): con otra dirección la 3.0 no abre | `frontend/src/config/entorno.ts:62-63`; `scripts/mantener-activo.mjs:12`; `scripts/copia-externa.mjs:98`; `backend/src/control_entes/core/config.py:92` y `:231-233` | Aceptar una lista de dominios permitidos fijada al construir, con pruebas (`LIMITACIONES_Y_PENDIENTES.md`, L-54; 1-2 días-persona según esa fila). Solo para B1 |
-| 2 | **La clave pública debe ser `sb_publishable_…`** al publicar (la 3.0 acepta además una clave anónima antigua en formato JWT y rechaza la secreta) | `.github/workflows/publicar.yml:73-76`; `frontend/src/config/entorno.ts:64-70` | Por verificar qué formato de clave entrega un Supabase autoalojado (`INSTALACION_Y_MIGRACION.md` §2.2) |
-| 3 | **Ingreso (Supabase Auth)**: contraseña, segundo factor, recuperación y enlaces | `frontend/src/datos/supabase/index.ts:340` (ingreso), `:361-365` (segundo factor), `:377` (recuperación), `:381` (enlaces); la base usa `auth.users` y `auth.uid()` (`supabase/01_schema.sql:46`, `:78`) | B1: lo trae Supabase. B2: hoy nadie valida contraseñas ni emite tokens; el backend solo los verifica (`INSTALACION_Y_MIGRACION.md:477`); diseño propuesto, sin implementar, en §5.2 |
+| 1 | **Dirección solo `https://<20 letras>.supabase.co`** (hallazgo L-54): con otra dirección la 3.0 no abre | `frontend/src/config/entorno.ts:62-63`; `scripts/mantener-activo.mjs:12`; `scripts/copia-externa.mjs:98`; `backend/src/control_entes/core/config.py:92` y `:231-233` | Aceptar una lista de dominios permitidos fijada al construir, con pruebas (`docs/datic/LIMITACIONES_Y_PENDIENTES.md` (repositorio privado control-entes-documentos), L-54; 1-2 días-persona según esa fila). Solo para B1 |
+| 2 | **La clave pública debe ser `sb_publishable_…`** al publicar (la 3.0 acepta además una clave anónima antigua en formato JWT y rechaza la secreta) | `.github/workflows/publicar.yml:73-76`; `frontend/src/config/entorno.ts:64-70` | Por verificar qué formato de clave entrega un Supabase autoalojado (`docs/datic/INSTALACION_Y_MIGRACION.md` (repositorio privado control-entes-documentos) §2.2) |
+| 3 | **Ingreso (Supabase Auth)**: contraseña, segundo factor, recuperación y enlaces | `frontend/src/datos/supabase/index.ts:340` (ingreso), `:361-365` (segundo factor), `:377` (recuperación), `:381` (enlaces); la base usa `auth.users` y `auth.uid()` (`supabase/01_schema.sql:46`, `:78`) | B1: lo trae Supabase. B2: hoy nadie valida contraseñas ni emite tokens; el backend solo los verifica (`docs/datic/INSTALACION_Y_MIGRACION.md:477` (repositorio privado control-entes-documentos)); diseño propuesto, sin implementar, en §5.2 |
 | 4 | **Archivos (Supabase Storage)**: soportes, archivo y plantillas | `frontend/src/datos/supabase/index.ts:528`, `:852`, `:945`; políticas en `supabase/01_schema.sql:389-395` | B1: lo trae Supabase. B2: el backend tiene un adaptador de Storage apagado por defecto (`CE_ALMACEN_MODO`, `backend/.env.example`); falta un almacenamiento propio |
 | 5 | **Funciones del servidor (Edge Functions, Deno)** | `frontend/src/datos/supabase/index.ts:221` y `:1219` (`functions.invoke`); las 4 funciones cargan `jsr:@supabase/supabase-js` (`supabase/functions/respaldo/index.ts:23`) y dos descargan `denomailer` de deno.land al arrancar (`supabase/functions/resumen-semanal/index.ts:21`; `avisos-planes/index.ts:20`) | B1: un servidor sin salida a internet necesita esas librerías en caché (por verificar, L-36). B2: rehacerlas en el backend |
 | 6 | **Tareas programadas (`pg_cron` + `pg_net`)**: copia diaria | `supabase/21_programar_tareas_boveda.sql:17-18`, `:24-33`, `:57` | Por verificar que el Supabase autoalojado traiga esas extensiones (L-36); en B2, un programador del servidor |
 | 7 | **Bóveda (Vault)**: dirección y clave de las tareas, clave del celular | `supabase/21_programar_tareas_boveda.sql:25-27`; `supabase/42_cifrado_celular.sql:57-61` | Por verificar en B1 (L-36); en B2, otro guardián de secretos y ajustar el 21 y el 42 |
-| 8 | **El backend da servicio solo en parte**: la 3.0 lo usa hoy solo para el grupo «lectura» | `docs/backend/INSTALACION_SERVIDOR.md` §10 (`:399`) | Bloque E: encender los demás grupos, uno por día hábil, con aprobación por grupo (`docs/backend/GUIA_CONEXION_PASO_A_PASO.md` §3) |
-| 9 | **Rol `ce_app` y `pg_net`** | `LIMITACIONES_Y_PENDIENTES.md`, L-59 | Decisión de DATIC; `ce_app` ya está en producción |
-| 10 | **Nunca se ha ensayado** una instalación autoalojada ni el instalador «como producción» en un proyecto vacío | `INSTALACION_Y_MIGRACION.md:50` («No probado»); `LIMITACIONES_Y_PENDIENTES.md`, L-36 y L-56 | Un ensayo completo en un servidor de prueba antes de pasar datos |
+| 8 | **El backend da servicio solo en parte**: la 3.0 lo usa hoy solo para el grupo «lectura» | `docs/backend/INSTALACION_SERVIDOR.md` §10 (`:399`) | Bloque E: encender los demás grupos, uno por día hábil, con aprobación por grupo (`docs/backend/GUIA_CONEXION_PASO_A_PASO.md` (repositorio privado control-entes-documentos) §3) |
+| 9 | **Rol `ce_app` y `pg_net`** | `docs/datic/LIMITACIONES_Y_PENDIENTES.md` (repositorio privado control-entes-documentos), L-59 | Decisión de DATIC; `ce_app` ya está en producción |
+| 10 | **Nunca se ha ensayado** una instalación autoalojada ni el instalador «como producción» en un proyecto vacío | `docs/datic/INSTALACION_Y_MIGRACION.md:50` (repositorio privado control-entes-documentos) («No probado»); `docs/datic/LIMITACIONES_Y_PENDIENTES.md` (repositorio privado control-entes-documentos), L-36 y L-56 | Un ensayo completo en un servidor de prueba antes de pasar datos |
 | 11 | **Tareas de GitHub** que leen la dirección de producción | `scripts/copia-externa.mjs:98`; `scripts/mantener-activo.mjs:12` | Cambiar la dirección; `mantener-activo` solo existe por el plan gratuito y se puede apagar |
-| 12 | **Correo SMTP** sin configurar | `LIMITACIONES_Y_PENDIENTES.md`, L-11 | Cuenta de correo institucional de DATIC (`SMTP_USER`, `SMTP_PASS`) |
+| 12 | **Correo SMTP** sin configurar | `docs/datic/LIMITACIONES_Y_PENDIENTES.md` (repositorio privado control-entes-documentos), L-11 | Cuenta de correo institucional de DATIC (`SMTP_USER`, `SMTP_PASS`) |
 
 PostgreSQL con `pgcrypto` (`supabase/01_schema.sql:11`) no amarra: es una extensión estándar de PostgreSQL.
 

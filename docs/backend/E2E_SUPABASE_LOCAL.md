@@ -1,6 +1,6 @@
 # El robot de la app real sobre una Supabase local, en GitHub Actions
 
-El robot de [PRUEBAS_APP_REAL.md](PRUEBAS_APP_REAL.md) hace los mismos casos, sin y con el backend propio, contra una
+El robot de `docs/backend/PRUEBAS_APP_REAL.md` (repositorio privado control-entes-documentos) hace los mismos casos, sin y con el backend propio, contra una
 Supabase que se enciende **dentro del runner** de GitHub y desaparece al terminar. No gasta la cuota de transferencia de
 la organización (L-64), no usa secretos de GitHub y no necesita a nadie.
 

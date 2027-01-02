@@ -30,7 +30,7 @@ copia externa de GitHub descarga el archivo completo y `scripts/restaurar-respal
 
 **Registro de descargas (tabla `descargas`, script 53).** Entra en la copia con `supabase/56_copia_incluye_descargas.sql` y la
 función `respaldo` de esa misma versión. Mientras no estén los dos, la copia diaria sigue saliendo sin esa tabla (cada descarga
-queda además en la auditoría, que sí se copia). **Estado:** los dos están en producción (`docs/backend/EJECUCION_SCRIPT_56.md`);
+queda además en la auditoría, que sí se copia). **Estado:** los dos están en producción (`docs/backend/EJECUCION_SCRIPT_56.md` (repositorio privado control-entes-documentos));
 la copia automática del 17-dic-2026 a las 11 p. m. (`respaldo_2026-12-17_2300.json.gz`, 416 KB) salió cifrada, con `descargas`
 en el conteo (0 filas) y sin el aviso «Copia SIN descargas». **Orden para activarlo**, primero en `control-entes-prueba` y después en producción:
 
@@ -172,7 +172,7 @@ ahora (guardaría cada día un artefacto de 90 días con todos los PDF; espacio 
 se conservan las 14 más recientes» (`src/js/08-vistas-catalogos-y-seguridad.js:762`, 2.6.2; `frontend/src/features/configuracion/PantallaConfiguracion.tsx:411`, 3.0),
 y la nota de instalación dice «para la copia diaria, ejecute 21_programar_tareas_boveda.sql y 38_respaldo_diario.sql» (`src/js/08…:810`,
 `PantallaConfiguracion.tsx:372`). Los usuarios lo verán cuando se publique de nuevo la app (pendiente; no se subió la versión en este cambio).
-`docs/datic/DOCUMENTO_DATIC.md` también se actualizó. La lista de copias de la app muestra solo las 20 más recientes
+`docs/datic/DOCUMENTO_DATIC.md` (repositorio privado control-entes-documentos) también se actualizó. La lista de copias de la app muestra solo las 20 más recientes
 (`src/js/08…:815`, `frontend/src/datos/supabase/index.ts:909`): con 14 copias caben todas.
 
 ## Instalación
@@ -290,8 +290,8 @@ celulares y ejecutar el 42 → cuentas → `restaurar.sql` → archivos. Las cue
   nuevo su segundo factor.
 
 **Lo que hay que guardar fuera del proyecto** o no se puede recuperar todo: la copia y los archivos (copia externa), la frase
-`RESPALDO_CLAVE`, la frase de la copia externa y la clave `ce_clave_celular` (`docs/backend/SCRIPT_42_CIFRADO_CELULAR.md`). El ensayo completo, con sus
-tiempos y lo que no demuestra: `docs/backend/ENSAYO_RECUPERACION.md`. El procedimiento: `docs/datic/INSTALACION_Y_MIGRACION.md` §5.
+`RESPALDO_CLAVE`, la frase de la copia externa y la clave `ce_clave_celular` (`docs/backend/SCRIPT_42_CIFRADO_CELULAR.md` (repositorio privado control-entes-documentos)). El ensayo completo, con sus
+tiempos y lo que no demuestra: `docs/backend/ENSAYO_RECUPERACION.md`. El procedimiento: `docs/datic/INSTALACION_Y_MIGRACION.md` (repositorio privado control-entes-documentos) §5.
 
 ## Prueba realizada
 Base con 3.568 registros del histórico, 159 requerimientos y datos de prueba con caracteres especiales:

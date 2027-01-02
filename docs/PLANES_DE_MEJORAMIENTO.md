@@ -82,14 +82,14 @@ Estado de cada acción hoy: **cumplida** (100 %), **vencida** (pasó la fecha fi
    nombre del ordenador del gasto ni sin el PDF firmado que cargó la dependencia. Control Interno no aprueba ni
    refrenda el plan (Ley 87 de 1993, art. 12, parágrafo): solo registra. El Despacho del Alcalde solo consulta. En los
    planes de la CGR (F14, SIRECI) y «OTRO» basta el representante legal; el PDF es opcional. Detalle y pasos de
-   instalación: `docs/backend/SCRIPT_51.md`.
+   instalación: `docs/backend/SCRIPT_51.md` (repositorio privado control-entes-documentos).
    **Dependencia responsable del hallazgo.** Al agregar un hallazgo, Control Interno (o el Super administrador) elige la
    dependencia que escribe el análisis de causa y las acciones. Se cambia con el lápiz *Editar hallazgo* mientras está en
    formulación o devuelto; enviado o validado se ve, pero no se cambia. Si ya había análisis o acciones de otra
    dependencia, la ventana explica qué pasa con ellos y pide confirmar. Los que faltan se ven como «Sin dependencia
    asignada» y con el filtro del mismo nombre. Si el hallazgo ya está validado y no la tiene, se completa con *Asignar
    dependencia*: una sola vez y solo con una dependencia que tenga acciones en él.
-   Detalle: `docs/backend/DEPENDENCIA_DEL_HALLAZGO.md`.
+   Detalle: `docs/backend/DEPENDENCIA_DEL_HALLAZGO.md` (repositorio privado control-entes-documentos).
 2. **Reportar avance** (solo la dependencia: secretario o enlace, desde *Mis acciones de mejora*; ni Control Interno ni el
    Super administrador reportan, Control Interno revisa; decisión de Erika, 5-dic-2026): fecha de corte, avance acumulado, descripción y soporte (PDF o radicado ORFEO de 10 a 20
    dígitos; al menos uno, y la base también lo exige). Solo en planes suscritos y en hallazgos validados por Control
