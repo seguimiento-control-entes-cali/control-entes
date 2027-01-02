@@ -1,7 +1,7 @@
 # Rendimiento con volumen ×100 (B-44)
 
 Rama `perf/b44-volumen-x100`. Meta de Erika: 240 usuarios a la vez y respuesta por pantalla con p95 < 2 s y 0 % de 5xx
-(`docs/backend/PRUEBA_CARGA_B44.md` §6). Con el volumen de hoy (×1) y con ×10 ya se cumplía; con ×100 no
+(`docs/backend/PRUEBA_CARGA_B44.md` (repositorio privado control-entes-documentos) §6). Con el volumen de hoy (×1) y con ×10 ya se cumplía; con ×100 no
 (§8.2b de ese documento, corrida `48196552958`).
 
 Todas las mediciones de este documento son de la **parte 2 (local)** del flujo «Backend · prueba de carga (B-44)»
@@ -108,7 +108,7 @@ Costo en frío de `historico/radicados` (calibración, mediana de 3):
 Detalle por pantalla con ×100 después (`50274524130`): p95 actividad 0,189 s; auditoría 0,117; crear y cerrar
 0,389; cruces 0,131; directorio 0,36; **histórico 2,067** (p50 0,219, p99 4,192, máx. 6,205); inicio 0,171; plan
 0,154; planes 0,408; registrar acceso 0,129; reportar avance 0,17; requerimientos 0,219; supervisión 0,031. Las 111
-respuestas 4xx son la regla «Esta acción ya tiene un avance pendiente de validar» (esperadas, PRUEBA_CARGA_B44.md
+respuestas 4xx son la regla «Esta acción ya tiene un avance pendiente de validar» (esperadas, `docs/backend/PRUEBA_CARGA_B44.md` (repositorio privado control-entes-documentos)
 §8.2). Cadena de auditoría íntegra antes y después en todas las corridas (lo exige la herramienta para dar la corrida
 por válida).
 
@@ -142,7 +142,7 @@ ejemplo leer por vigencia o por páginas. Eso cambia la 3.0 y la paridad B-51, a
 (por la regla del encargo, «si el contrato de alguna respuesta debe cambiar, documéntalo y detente»). Contexto: ×100
 del histórico son 365 100 radicados; la Alcaldía tiene hoy 3651 (los 3 Excel reales suman 3568, CLAUDE.md).
 
-Repetición del validador (`50283925242`, mismo código, `docs/backend/VALIDACION_PR_226.md` §7): de nuevo 0 respuestas
+Repetición del validador (`50283925242`, mismo código, `docs/backend/VALIDACION_PR_226.md` (repositorio privado control-entes-documentos) §7): de nuevo 0 respuestas
 5xx, pero el p95 del histórico fue 2,758 s y el máximo 7,756 s. El p95 varía entre corridas (2,07-2,76 s) y el máximo
 queda cerca del límite de 8 s por sentencia (`TIMEOUT_SENTENCIA_MS`, `backend/src/control_entes/core/contexto_bd.py:77`):
 con ×100 el histórico de supervisión NO está «casi» resuelto; lo resuelve el cambio de contrato de arriba. Memoria
@@ -257,13 +257,13 @@ quien la pida (la 3.0 de hoy), con el costo de §4.
   ~390 MB con la lista completa).
 * Que la 3.0 pida por vigencia (o por páginas) al conectarse al backend: cambio de la 3.0, aparte (bloque E).
 * La carga corre dentro del runner: red y navegador no se miden (§4).
-* Repetición del validador (`50354697298`, `docs/backend/VALIDACION_PR_228.md` §6): vuelve a CUMPLIR (0 5xx de
+* Repetición del validador (`50354697298`, `docs/backend/VALIDACION_PR_228.md` (repositorio privado control-entes-documentos) §6): vuelve a CUMPLIR (0 5xx de
   21 072; histórico p95 0,681 s). Pero lo que vive SUPERVISIÓN es más lento que el p95 de la pantalla (que mezcla las
   1 304 listas completas de las dependencias, p95 0,529 s): su petición por vigencia (74) tuvo p95 **1,49 s** y máx.
   **2,138 s** (en `50346883174`: 1,062 / 1,326 s). Cumple el criterio por pantalla, con poco margen para supervisión;
   la variación entre corridas sigue (dos corridas no bastan para fijar el p95 de supervisión).
 
-## 6. Lectura condicional: la 3.0 no vuelve a bajar lo que no cambió (paso a4 de `DIAGNOSTICO_CONEXION_18DIC.md`)
+## 6. Lectura condicional: la 3.0 no vuelve a bajar lo que no cambió (paso a4 de `docs/backend/DIAGNOSTICO_CONEXION_18DIC.md` (repositorio privado control-entes-documentos))
 
 ### 6.1 Por qué no se pide por vigencia
 
@@ -321,6 +321,6 @@ petición lleva una cabecera nueva.
 * La herramienta de carga, en modo `completo`, vuelve a bajar la lista cada vez y no imita a la 3.0. Se agregó
   `--historico condicional` (y la opción en `backend-carga.yml`): cada usuario virtual manda la etiqueta que recibió.
   **Medido el 20-dic-2026** contra Render con 8.651 filas y 240 usuarios (ejecución 50604892173): cumple, p95 peor 0,298 s;
-  1.528 de 1.679 lecturas del histórico fueron 304. Alcance y límites en `PRUEBA_CARGA_B44.md` §12.1.
+  1.528 de 1.679 lecturas del histórico fueron 304. Alcance y límites en `docs/backend/PRUEBA_CARGA_B44.md` (repositorio privado control-entes-documentos) §12.1.
 * Por verificar: la causa exacta del p95 de 2,0-2,3 s en Render con la lista completa (CPU, red o base); aquí solo se
   midió el costo de cada petición. El cambio baja los tres.

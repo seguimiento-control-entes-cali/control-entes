@@ -55,7 +55,7 @@ verifica en segundo plano, justo después de responder, con la sesión de la per
 Es una verificación a la vez por proceso, como mucho una por minuto, y nunca ocupa más de la veinteava parte del tiempo de
 una conexión. Verificar no toma el candado de la auditoría, así que no frena a quien escribe
 (`supabase/01_schema.sql:248-268`; el candado lo toma la escritura, `:188`). Con 32.767 registros tardó 0,3 s como máximo
-(`PRUEBA_CARGA_B44.md` §8.3). Si la cadena está rota, se apagan los grupos que escribieron desde la última verificación de ese proceso.
+(`docs/backend/PRUEBA_CARGA_B44.md` (repositorio privado control-entes-documentos) §8.3). Si la cadena está rota, se apagan los grupos que escribieron desde la última verificación de ese proceso.
 
 ## 3. Cuánto tarda en notarse
 
@@ -237,7 +237,7 @@ excepción posible es el **motivo** que escribe la persona al encender o apagar:
 - **Lo que falte configurar también cuenta.** Con `CE_ALMACEN_MODO=apagado`, cinco intentos de usar un archivo dan 503 y
   apagan el grupo. Antes de encender uno, dejar configurados el almacén y las funciones que usa.
 - **Alguien con cuenta activa podría apagar un grupo a propósito** si logra volver lento el servidor con cientos de peticiones
-  pesadas. El tope general por persona (AD-36, `DISENO_BACKEND.md` §26.3) lo reduce: pasado el tope, la petición recibe 429 sin
+  pesadas. El tope general por persona (AD-36, `docs/backend/DISENO_BACKEND.md` (repositorio privado control-entes-documentos) §26.3) lo reduce: pasado el tope, la petición recibe 429 sin
   ejecutarse, y un 429 no cuenta como falla. No hay pérdida de datos: todos vuelven a Supabase hasta que una persona encienda.
   Una avalancha desde muchas direcciones le toca frenarla al intermediario de red.
 - **Reintentos por debajo de la aplicación:** el backend no reintenta nada. Si el navegador o el intermediario del servidor

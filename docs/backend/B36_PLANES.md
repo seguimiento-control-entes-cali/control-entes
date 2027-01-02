@@ -2,11 +2,11 @@
 
 Rama `feat/backend-b36-planes`, creada desde `feat/backend-b34-35` (a04df80, ya validada; mismo contenido que el PR
 #119 unido a main). No toca la 2.x, la 3.0, los scripts de `supabase/` ni Supabase. Implementador del 7-dic-2026;
-partes 1, 2 y 3 validadas por otro agente (`VALIDACION_B36_PARTE1.md`, `_PARTE2.md`, `_PARTE3.md`).
+partes 1, 2 y 3 validadas por otro agente (`docs/backend/VALIDACION_B36_PARTE1.md` (repositorio privado control-entes-documentos), `_PARTE2.md`, `_PARTE3.md`).
 
-El módulo se hace en 4 partes (`PLAN_CONSTRUCCION.md`, fila B-36): (1) lectura, (2) escrituras, (3) avances y
+El módulo se hace en 4 partes (`docs/backend/PLAN_CONSTRUCCION.md` (repositorio privado control-entes-documentos), fila B-36): (1) lectura, (2) escrituras, (3) avances y
 documentos, (4) importación, papelera, prórrogas y formulación. Este archivo cuenta la parte 1 (§1), la parte 2 (§3, escrituras;
-validada), la parte 3 (§4, validada), la parte 4 (§5, validada: `VALIDACION_B36_PARTE4.md`) y el plan original de las partes 3 y 4 (§2).
+validada), la parte 3 (§4, validada), la parte 4 (§5, validada: `docs/backend/VALIDACION_B36_PARTE4.md` (repositorio privado control-entes-documentos)) y el plan original de las partes 3 y 4 (§2).
 
 ## 1. Parte 1 · lectura (hecha)
 
@@ -144,7 +144,7 @@ modelo de entrada se arma con sus campos y topes de tamaño, y la prueba de pari
 `pm_papelera` y `pm_restaurar` leen `audit_log`: probar que una dependencia no recupera nada ajeno. «Registrar la
 suscripción» (script 43, aún no escrito) cambiará la parte 2 o la 4: revisar el contrato cuando se una.
 
-## 3. Parte 2 · escrituras de plan, hallazgo, acción y traslado (hecha el 7-dic-2026, validada por otro agente: `VALIDACION_B36_PARTE2.md`)
+## 3. Parte 2 · escrituras de plan, hallazgo, acción y traslado (hecha el 7-dic-2026, validada por otro agente: `docs/backend/VALIDACION_B36_PARTE2.md` (repositorio privado control-entes-documentos))
 
 Rama `feat/backend-b36-p2` (desde la parte 1; unida con `origin/main` 0207747, PR #126). No toca la 2.x, la 3.0,
 `supabase/` ni Supabase.
@@ -197,7 +197,7 @@ RLS y los disparadores `pm_acciones_rol_guard` y `pm_hallazgos_rol_guard` (40), 
    (`Formularios.tsx:401-410`) y solo el cargue del informe lo llena (18, 29). Sin él, la dependencia no puede crear
    acciones (`pm_acc_ins` exige `h.dependencia_id = current_dep()`, 28:244-248) y el Super administrador tampoco
    (40, «Las acciones las formula la dependencia…»). Resuelto el 16-dic-2026: la ventana pide la dependencia y el
-   backend la acepta (`DEPENDENCIA_DEL_HALLAZGO.md`).
+   backend la acepta (`docs/backend/DEPENDENCIA_DEL_HALLAZGO.md` (repositorio privado control-entes-documentos)).
 2. **Texto engañoso para otra dependencia**: si una dependencia intenta crear una acción en un hallazgo ajeno, la
    frena primero `pm_acciones_guard` (13:126-131), cuya consulta corre con el RLS del usuario, no ve el hallazgo y
    responde «La acción no corresponde al plan de su hallazgo». No escribe nada. El backend lo traduce (422) a «No se
@@ -235,7 +235,7 @@ RLS y los disparadores `pm_acciones_rol_guard` y `pm_hallazgos_rol_guard` (40), 
 - El hallazgo 1 de §3.4 (decisión de negocio).
 - «Registrar la suscripción» (script 43, sin escribir) cambiará las columnas de `PUT /{plan_id}`.
 
-## 4. Parte 3 · avances y documentos (hecha el 8-dic-2026, validada por otro agente: `VALIDACION_B36_PARTE3.md`)
+## 4. Parte 3 · avances y documentos (hecha el 8-dic-2026, validada por otro agente: `docs/backend/VALIDACION_B36_PARTE3.md` (repositorio privado control-entes-documentos))
 
 Rama `feat/backend-b36-p3` (desde la parte 2 validada; unida con `origin/main` 986224a, que trae la parte 2 y B-37).
 No toca la 2.x, la 3.0, `supabase/` ni Supabase. Archivos nuevos en `backend/src/control_entes/modules/planes/`:
@@ -324,7 +324,7 @@ tras `/api/v1/planes` las captura `GET /{plan_id}` (parte 1).
 - Largo máximo de la dirección con uvicorn y el proxy de DATIC: B-44.
 - Paridad contra la 3.0 conectada a la prueba (B-41/B-43), no hecha.
 
-## 5. Parte 4 · importación, papelera, prórrogas, informes, formulación y SIA (hecha el 8-dic-2026, validada por otro agente: `VALIDACION_B36_PARTE4.md`)
+## 5. Parte 4 · importación, papelera, prórrogas, informes, formulación y SIA (hecha el 8-dic-2026, validada por otro agente: `docs/backend/VALIDACION_B36_PARTE4.md` (repositorio privado control-entes-documentos))
 
 Rama `feat/backend-b36-p4` (desde `origin/main` 986224a, con la parte 2 unida; la parte 3, PR #133, NO está en esta
 rama). No toca la 2.x, la 3.0, `supabase/` ni Supabase. Archivos nuevos: `modules/planes/dominio/parte4.py`,

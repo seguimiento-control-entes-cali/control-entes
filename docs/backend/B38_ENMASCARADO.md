@@ -1,6 +1,6 @@
 # B-38 · Enmascarado en el servidor (celular C0 y política del asunto)
 
-Rama `feat/backend-b38`, desde `origin/main` f0c4519 (7-dic-2026). Implementador; **validado por otro agente** con correcciones de pruebas (`docs/backend/VALIDACION_B38.md`).
+Rama `feat/backend-b38`, desde `origin/main` f0c4519 (7-dic-2026). Implementador; **validado por otro agente** con correcciones de pruebas (`docs/backend/VALIDACION_B38.md` (repositorio privado control-entes-documentos)).
 No toca la 2.x (`src/`), la 3.0 (`frontend/`), `supabase/` ni Supabase. No cambia la base: el enmascarado es solo de la
 respuesta del backend.
 
@@ -8,9 +8,9 @@ respuesta del backend.
 
 | Tema | Estado | Fuente |
 |---|---|---|
-| Celular: completo para alcalde y control interno (envían las notificaciones) y admin como respaldo; secretario y enlace, los últimos 4 dígitos | **Decidido** (C0, 5-dic-2026) | `CLAUDE.md` («Cifrado del celular»); `docs/PLAN_EJECUCION_HOJA_DE_RUTA.md`, bloque C, C0 |
-| Asunto: ¿quién ve el texto completo (con nombres o documentos de particulares)? | **Pendiente** (P-09) | `docs/backend/PREGUNTAS_ABIERTAS.md`, P-09 |
-| Auditoría: ¿quién ve el contenido de cada evento (`payload`, `cambios`)? | **Pendiente** (P-27) | `docs/backend/PREGUNTAS_ABIERTAS.md`, P-27 |
+| Celular: completo para alcalde y control interno (envían las notificaciones) y admin como respaldo; secretario y enlace, los últimos 4 dígitos | **Decidido** (C0, 5-dic-2026) | `CLAUDE.md` («Cifrado del celular»); `docs/PLAN_EJECUCION_HOJA_DE_RUTA.md` (repositorio privado control-entes-documentos), bloque C, C0 |
+| Asunto: ¿quién ve el texto completo (con nombres o documentos de particulares)? | **Pendiente** (P-09) | `docs/backend/PREGUNTAS_ABIERTAS.md` (repositorio privado control-entes-documentos), P-09 |
+| Auditoría: ¿quién ve el contenido de cada evento (`payload`, `cambios`)? | **Pendiente** (P-27) | `docs/backend/PREGUNTAS_ABIERTAS.md` (repositorio privado control-entes-documentos), P-27 |
 
 ## 2. Celular
 
@@ -33,7 +33,7 @@ respuesta del backend.
 | `GET /api/v1/actividad/notificaciones` | `tel` | `modules/actividad/api/rutas.py` |
 
   Son las tres columnas de celular del plan C1 (`directorio.telefono`, `notificaciones.telefono`,
-  `dependencias.telefono`; `docs/LEY_1581_README.md`, P8). `cuentas` no devuelve celular
+  `dependencias.telefono`; `docs/LEY_1581_README.md` (repositorio privado control-entes-documentos), P8). `cuentas` no devuelve celular
   (`modules/cuentas/__init__.py:9`). `auditoria` devuelve `payload` y `cambios`: desde el script 41 las filas nuevas
   ya traen el celular oculto, y las 125 filas viejas con celular completo (CLAUDE.md, decisión C9-b) solo las ven
   admin, alcalde y control interno (`audit_read`, `supabase/01_schema.sql:368-369`), que por C0 ven el número completo:
@@ -105,7 +105,7 @@ respuesta del backend.
   fila auditada (incluido el `asunto` de requerimientos). B-38 no los toca: P-27 sigue pendiente con su opción
   recomendada (dejar la paridad; si se decide enmascarar, se hace en la respuesta del backend sin tocar la cadena).
 - **Por verificar:** si `notificaciones.mensaje` (texto libre) puede traer un celular escrito
-  (`docs/PLAN_EJECUCION_HOJA_DE_RUTA.md`, C9, «fuera del alcance»); el backend no lo oculta.
+  (`docs/PLAN_EJECUCION_HOJA_DE_RUTA.md` (repositorio privado control-entes-documentos), C9, «fuera del alcance»); el backend no lo oculta.
 - **Por verificar:** que el formato `********2233` le sirva a Erika en pantalla.
 
 ## 7. Salidas reales

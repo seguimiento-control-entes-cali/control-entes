@@ -27,6 +27,8 @@ import {
   revisarDocumentacionVariables,
   EXCEL_PERMITIDOS,
   DOC_SECRETOS,
+  DOCUMENTOS_PRIVADOS,
+  REPOSITORIO_DOCUMENTOS,
   CARPETAS,
   LEEME,
   MANIFIESTO,
@@ -105,10 +107,9 @@ async function crearRepo() {
   escribir(dir, 'backend/.env.example', 'CE_ENTORNO=prueba\n# CE_BD_URL=\n');
   escribir(dir, 'backend/README.md', '# backend\n');
   escribir(dir, 'frontend/.env.example', 'VITE_VARIANTE=demo\n');
-  for (const f of ['docs/datic/INSTALACION_Y_MIGRACION.md', 'docs/datic/LIMITACIONES_Y_PENDIENTES.md', 'docs/datic/GUIA_PAQUETE_ENTREGA.md',
-    'docs/backend/INSTALACION_SERVIDOR.md', 'docs/DESPLIEGUE.md', 'docs/RESPALDOS.md'])
+  // Los documentos que se fueron al repositorio privado (DOCUMENTOS_PRIVADOS) NO están en el público: van en crearPrivado().
+  for (const f of ['docs/datic/GUIA_PAQUETE_ENTREGA.md', 'docs/backend/INSTALACION_SERVIDOR.md', 'docs/DESPLIEGUE.md', 'docs/RESPALDOS.md'])
     escribir(dir, f, `# ${path.basename(f)}\nTexto ficticio.\n`);
-  escribir(dir, 'docs/datic/Control de Entes - Documentacion tecnica para DATIC.pdf', '%PDF-1.4 ficticio\n');
   const docx = crearZip([{ nombre: 'word/document.xml', datos: Buffer.from('<w:t>Manual ficticio</w:t>') }], new Date('2026-12-19T00:00:00Z'));
   escribir(dir, 'docs/manuales/1. Manual de prueba.docx', docx);
   escribir(dir, 'datos_privados/LEEME.md', 'Carpeta de datos reales: nunca entra al paquete.\n');
@@ -119,14 +120,27 @@ async function crearRepo() {
   commit(dir, 'inicial');
   return dir;
 }
+/* Copia FICTICIA del repositorio privado control-entes-documentos, con los tres documentos que el paquete puede llevar. */
+function crearPrivado({ sin = [], extra = {} } = {}) {
+  const dir = path.join(TMP, `privado-${++contador}`);
+  fs.mkdirSync(dir, { recursive: true });
+  git(dir, 'init', '-q');
+  git(dir, 'config', 'core.autocrlf', 'false');
+  for (const f of DOCUMENTOS_PRIVADOS.filter(x => !sin.includes(x)))
+    escribir(dir, f, f.endsWith('.pdf') ? '%PDF-1.4 ficticio\n' : `# ${path.basename(f)}\nTexto ficticio privado.\n`);
+  for (const [f, c] of Object.entries(extra)) escribir(dir, f, c);
+  commit(dir, 'privado');
+  return dir;
+}
 const appFicticia = async (_raiz, destino) => {
   escribir(destino, 'index.html', '<!doctype html><title>3.0 ficticia</title>');
   escribir(destino, 'assets/app.js', "console.log('sb_publishable_' + 'abcdefghijklmnop');\n");
   return { supabaseUrl: 'https://ficticio.supabase.co', construido: '2026-12-19' };
 };
-const empaquetarFicticio = raiz => empaquetar({ raiz, construirApp: appFicticia, registrar: () => {} });
-async function debeFallar(raiz, patron) {
-  await assert.rejects(() => empaquetarFicticio(raiz), e => {
+// documentosPrivados '' a propósito: que una CE_DOCUMENTOS_PRIVADOS del equipo no cambie las pruebas.
+const empaquetarFicticio = (raiz, documentosPrivados = '') => empaquetar({ raiz, construirApp: appFicticia, registrar: () => {}, documentosPrivados });
+async function debeFallar(raiz, patron, documentosPrivados = '') {
+  await assert.rejects(() => empaquetarFicticio(raiz, documentosPrivados), e => {
     assert.match(e.message, patron);
     return true;
   });
@@ -157,6 +171,52 @@ await prueba('paquete completo, sin datos_privados, verificado y REPRODUCIBLE (m
   const r2 = await empaquetarFicticio(raiz);
   assert.equal(r2.huellaZip, huella1, 'el mismo commit debe dar el mismo .zip');
   assert.match(path.basename(r1.archivoZip), /^entrega-datic-20261219-[0-9a-f]{7}\.zip$/);
+});
+
+await prueba('sin copia del repositorio privado: se arma sin el PDF ni los 2 documentos privados y el LEEME dice dónde están', async () => {
+  const raiz = await crearRepo();
+  const r = await empaquetarFicticio(raiz);
+  for (const f of DOCUMENTOS_PRIVADOS) {
+    const nombre = path.basename(f);
+    assert.ok(!fs.existsSync(path.join(r.dir, CARPETAS.documentos, nombre)), `no debe llevar ${nombre}`);
+  }
+  const leeme = fs.readFileSync(path.join(r.dir, LEEME), 'utf8');
+  assert.match(leeme, /\*\*No incluye\*\* .*INSTALACION_Y_MIGRACION\.md/);
+  assert.ok(leeme.includes(REPOSITORIO_DOCUMENTOS), 'el LEEME debe nombrar el repositorio privado');
+  assert.ok(verificarManifiesto(r.dir).ok);
+});
+
+await prueba('con copia del repositorio privado: lleva los 3 documentos idénticos, anota su commit y sigue siendo reproducible', async () => {
+  const raiz = await crearRepo();
+  const privado = crearPrivado();
+  const commitPrivado = git(privado, 'rev-parse', 'HEAD').trim();
+  const r1 = await empaquetarFicticio(raiz, privado);
+  for (const f of DOCUMENTOS_PRIVADOS) {
+    const dentro = path.join(r1.dir, CARPETAS.documentos, path.basename(f));
+    assert.ok(fs.existsSync(dentro), `falta ${path.basename(f)}`);
+    assert.equal(sha256(fs.readFileSync(dentro)), sha256(fs.readFileSync(path.join(privado, f))), `${path.basename(f)} debe ser idéntico`);
+  }
+  const leeme = fs.readFileSync(path.join(r1.dir, LEEME), 'utf8');
+  assert.ok(leeme.includes(`(commit \`${commitPrivado}\`)`), 'el LEEME debe anotar el commit del repositorio privado');
+  assert.doesNotMatch(leeme, /\*\*No incluye\*\*/);
+  assert.ok(verificarManifiesto(r1.dir).ok);
+  const r2 = await empaquetarFicticio(raiz, privado);
+  assert.equal(r2.huellaZip, r1.huellaZip, 'mismos commits → mismo .zip');
+});
+
+await prueba('con copia del repositorio privado incompleta: se detiene y dice cuál falta', async () => {
+  const raiz = await crearRepo();
+  fs.mkdirSync(path.join(raiz, 'build'), { recursive: true });
+  const privado = crearPrivado({ sin: ['docs/datic/LIMITACIONES_Y_PENDIENTES.md'] });
+  await debeFallar(raiz, /Faltan documentos en la copia del repositorio privado[\s\S]*LIMITACIONES_Y_PENDIENTES\.md/, privado);
+  await debeFallar(raiz, /Faltan documentos en la copia del repositorio privado/, path.join(TMP, 'no-existe'));
+});
+
+await prueba('un documento del repositorio privado con un secreto también detiene el paquete', async () => {
+  const raiz = await crearRepo();
+  fs.mkdirSync(path.join(raiz, 'build'), { recursive: true });
+  const privado = crearPrivado({ extra: { 'docs/datic/LIMITACIONES_Y_PENDIENTES.md': `# L\nCE_BD_URL=${URL_CON_CLAVE}\n` } });
+  await debeFallar(raiz, /Posibles secretos/, privado);
 });
 
 await prueba('se detiene con cambios sin commit (archivo modificado o nuevo)', async () => {

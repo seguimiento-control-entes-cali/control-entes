@@ -66,7 +66,7 @@ export async function commitDeRender(urlBase, { fetchFn = fetch, intentos = 3, e
         throw new FallaRender(
           'Render responde, pero /salud no dice qué commit corre («desconocido» o sin el campo «commit»). ' +
             'Es lo esperado hasta que Render despliegue por primera vez una versión con AD-62: hacer «Deploy latest commit» ' +
-            '(docs/backend/GUIA_RENDER_DESPLIEGUE_EN_VERDE.md).'
+            '(repositorio privado control-entes-documentos, docs/backend/GUIA_RENDER_DESPLIEGUE_EN_VERDE.md).'
         );
       if (!RE_SHA.test(commit)) throw new FallaRender(`Render (GET /salud) trae un commit con formato raro: ${commit.slice(0, 60)}`);
       return commit;
@@ -153,7 +153,7 @@ export async function comprobar({ gh, commitRender, objetivo, ahora = new Date()
         mensaje:
           `Render corre ${corto(commitRender)}, más nuevo que el último backend en verde (${corto(objetivo.sha)}), pero ese commit tiene ` +
           `comprobaciones en rojo (${rojas.map(r => `${r.name ?? 'sin nombre'}: ${r.conclusion}`).join(', ')}). Render desplegó algo que no pasó las ` +
-          'pruebas: revisar en su panel Settings → Auto-Deploy («After CI Checks Pass») (docs/backend/GUIA_RENDER_DESPLIEGUE_EN_VERDE.md).'
+          'pruebas: revisar en su panel Settings → Auto-Deploy («After CI Checks Pass») (repositorio privado control-entes-documentos, docs/backend/GUIA_RENDER_DESPLIEGUE_EN_VERDE.md).'
       };
   }
   if (estado === 'identical' || estado === 'ahead')
@@ -167,7 +167,7 @@ export async function comprobar({ gh, commitRender, objetivo, ahora = new Date()
   return {
     codigo: 1,
     nivel: 'falla',
-    mensaje: `${texto} Render NO se actualizó solo: revisar en su panel Events y Settings → Auto-Deploy («After CI Checks Pass») y, si hace falta, «Deploy latest commit» (docs/backend/GUIA_RENDER_DESPLIEGUE_EN_VERDE.md).`
+    mensaje: `${texto} Render NO se actualizó solo: revisar en su panel Events y Settings → Auto-Deploy («After CI Checks Pass») y, si hace falta, «Deploy latest commit» (repositorio privado control-entes-documentos, docs/backend/GUIA_RENDER_DESPLIEGUE_EN_VERDE.md).`
   };
 }
 

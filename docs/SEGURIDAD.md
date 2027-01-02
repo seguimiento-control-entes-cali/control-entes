@@ -1,7 +1,7 @@
 # Seguridad
 
 > **Aviso (validación del 7-dic-2026):** documento anterior al expediente técnico del 7-dic-2026; la versión vigente es
-> `docs/datic/SEGURIDAD.md`. Se conserva como historia; no se actualiza.
+> `docs/datic/SEGURIDAD.md` (repositorio privado control-entes-documentos). Se conserva como historia; no se actualiza.
 
 - **Separación por dependencia:** la hacen las políticas RLS de PostgreSQL (`supabase/01` a `09`). Un secretario
   o director solo recibe del servidor los registros de su dependencia, aunque use las herramientas del navegador.

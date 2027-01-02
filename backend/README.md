@@ -1,7 +1,7 @@
 # Backend · Control de Entes
 
 API (FastAPI, Python 3.12) del backend. **Construido y probado con datos ficticios** (la validación de B-22c por
-otro agente sigue marcada pendiente en el plan): 11 módulos; 80 rutas y 98 operaciones en `openapi.json` (ver [`docs/backend/PLAN_CONSTRUCCION.md`](../docs/backend/PLAN_CONSTRUCCION.md)).
+otro agente sigue marcada pendiente en el plan): 11 módulos; 80 rutas y 98 operaciones en `openapi.json` (ver `docs/backend/PLAN_CONSTRUCCION.md` (repositorio privado control-entes-documentos)).
 Todo lo que habla con Supabase viene apagado por defecto. La conexión a la base se probó contra `control-entes-prueba`
 (flujo «Backend · prueba real») y corre en preproducción; el ingreso, los archivos y las
 funciones del Supabase real, por verificar. La 3.0 en

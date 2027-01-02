@@ -83,13 +83,14 @@ Nunca se edita el archivo publicado: se edita `src/` y se reconstruye. Detalle e
 | Documento | Contenido |
 |---|---|
 | [docs/README.md](docs/README.md) | Índice de toda la documentación (incluye la de DATIC, el backend y la 3.0) |
+| `control-entes-documentos` (repositorio PRIVADO) | Documentos internos: auditorías, validaciones, ejecuciones en Supabase, expediente y PDF para DATIC, presentación, demo y el registro de agentes (`docs/datic/REGISTRO_AGENTES.md`), con la misma ruta que tenían aquí (desde el 2-ene-2027) |
 | [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md) | Capas, flujo de datos, mapa de archivos y pantallas |
 | [docs/GUIA_DESARROLLO.md](docs/GUIA_DESARROLLO.md) | Cómo hacer cambios: agregar una pantalla, un botón, un rol, un tema; convenciones |
 | [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md) | Supabase, GitHub Pages, actualizaciones e instalación en el celular |
 | [docs/SEGURIDAD.md](docs/SEGURIDAD.md) | RLS, claves, datos personales, auditoría |
-| [docs/HOJA_DE_RUTA_README.md](docs/HOJA_DE_RUTA_README.md) | Orden de trabajo: Fase 1 (cifrado y modelo relacional) y Fase 2 (backend con permisos por rol y concurrencia) |
-| [docs/PLAN_EJECUCION_HOJA_DE_RUTA.md](docs/PLAN_EJECUCION_HOJA_DE_RUTA.md) | Plan de ejecución por pasos de la hoja de ruta, con el estado de cada tarea |
-| [docs/LEY_1581_README.md](docs/LEY_1581_README.md) | Protección de datos personales (Ley 1581): inventario, medidas y agenda de ajustes |
+| `docs/HOJA_DE_RUTA_README.md` (repositorio privado control-entes-documentos) | Orden de trabajo: Fase 1 (cifrado y modelo relacional) y Fase 2 (backend con permisos por rol y concurrencia) |
+| `docs/PLAN_EJECUCION_HOJA_DE_RUTA.md` (repositorio privado control-entes-documentos) | Plan de ejecución por pasos de la hoja de ruta, con el estado de cada tarea |
+| `docs/LEY_1581_README.md` (repositorio privado control-entes-documentos) | Protección de datos personales (Ley 1581): inventario, medidas y agenda de ajustes |
 | [docs/MODELO_DE_DATOS.md](docs/MODELO_DE_DATOS.md) | Tablas, vistas y funciones de la base de datos |
 | [docs/REGLAS_DE_NEGOCIO.md](docs/REGLAS_DE_NEGOCIO.md) | Oportunidad, semáforo, directorio, cruces y temas, permisos |
 | [docs/PLANES_DE_MEJORAMIENTO.md](docs/PLANES_DE_MEJORAMIENTO.md) | Formatos PM_01 y F14/F14.1, indicadores, flujo de avances, importación y exportación |

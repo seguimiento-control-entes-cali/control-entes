@@ -164,7 +164,7 @@ jobs:
           fi
           shopt -s nocasematch
           if [[ -z "$CE_PRUEBA_BD_URL" ]]; then
-            echo "Falta el secreto CE_PRUEBA_BD_URL (ver docs/backend/GUIA_PRUEBA_REAL_B41.md)."; exit 1
+            echo "Falta el secreto CE_PRUEBA_BD_URL (ver repositorio privado control-entes-documentos, docs/backend/GUIA_PRUEBA_REAL_B41.md)."; exit 1
           fi
           if [[ "$CE_PRUEBA_BD_URL" == *xnerfqmjgunqddpwpoep* ]]; then
             echo "DETENIDO: la cadena apunta a PRODUCCIÓN. La prueba de carga solo corre contra control-entes-prueba."; exit 1

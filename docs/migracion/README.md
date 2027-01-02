@@ -132,7 +132,7 @@ La columna **Etapa** indica cuándo aplica. Cada decisión importante tiene su A
 | D-16 | Variante demo: **implementación en memoria de los contratos** (`datos/demo/`), portada del objeto `DEMO` | 1 | 🟡 | Funciona sin red y sin Supabase. |
 | D-17 | Destino de la variante "privada" (HTML único con datos reales) | 1 (F2) | ⏳ | Confirmar si aún se usa. |
 | D-18 | Lectura de PDF de planes en el cliente o en el backend | 2 | ⏳ | En Etapa 1 se queda en el cliente (`pdfjs-dist`). |
-| D-19 | Dónde se aloja el backend | 2 | ⏳ | El definitivo lo decide DATIC; mientras tanto, alojamiento propio (Erika, 8-dic-2026; P-15 de `docs/backend/PREGUNTAS_ABIERTAS.md`). |
+| D-19 | Dónde se aloja el backend | 2 | ⏳ | El definitivo lo decide DATIC; mientras tanto, alojamiento propio (Erika, 8-dic-2026; P-15 de `docs/backend/PREGUNTAS_ABIERTAS.md` (repositorio privado control-entes-documentos)). |
 | D-20 | **El backend es el único intermediario** entre la interfaz y Supabase | 2 | ✅ | Pedido del proyecto; aplazado a la Etapa 2. |
 | D-21 | Sesión con cookie httpOnly cifrada | 2 | 🟡 | Protege los tokens contra XSS. |
 | D-22 | Desactivar la Data API pública y el registro abierto al terminar | 2 | 🟡 | Cierra el acceso directo. |
@@ -569,7 +569,7 @@ F0 ─► F1 ─► F2 ──────────► F3 pantallas restantes 
 
 **Decisión de Erika (2026-11-11):** la migración llega hasta la F4 y se entrega a DATIC (repositorio, código, pruebas,
 base bajo control de versiones y documento con dos opciones: seguir con Supabase o instalar en el servidor de la
-Alcaldía). F5 a F8 quedan como hoja de ruta para DATIC. Documento de entrega: [docs/ENTREGA_DATIC.md](../ENTREGA_DATIC.md).
+Alcaldía). F5 a F8 quedan como hoja de ruta para DATIC. Documento de entrega: `docs/ENTREGA_DATIC.md` (repositorio privado control-entes-documentos).
 - [ ] Playwright: ingreso y recorrido de esas pantallas por rol (supervisión y secretario).
 - [ ] Decidir D-17 (variante privada).
 - [ ] Revisión con usuarios piloto.
@@ -599,12 +599,12 @@ Alcaldía). F5 a F8 quedan como hoja de ruta para DATIC. Documento de entrega: [
 - [ ] Decidir D-19 (alojamiento definitivo, DATIC) y desplegar en preproducción (mientras tanto, alojamiento propio: P-15, 8-dic-2026).
 
 **Requisitos de protección de datos y modelo (Ley 1581)** · agregado el 1-dic-2026. Este plan (§9 y F5 a F8) no mencionaba la
-Ley 1581 (hallazgo P29 en [../LEY_1581_README.md](../LEY_1581_README.md)); el backend debe cumplir lo siguiente, que se
-define en [../HOJA_DE_RUTA_README.md](../HOJA_DE_RUTA_README.md) (Fase 2, §2.5):
+Ley 1581 (hallazgo P29 en `docs/LEY_1581_README.md` (repositorio privado control-entes-documentos)); el backend debe cumplir lo siguiente, que se
+define en `docs/HOJA_DE_RUTA_README.md` (repositorio privado control-entes-documentos) (Fase 2, §2.5):
 - **P8 · Cifrado de columnas en el servidor.** El celular (`directorio.telefono`, `notificaciones.telefono`,
   `dependencias.telefono`) se cifra con una clave que **no** vive en el repositorio ni en el navegador; el backend es quien
   cifra y descifra, y entrega el número solo a los roles autorizados. La decisión del método está pendiente (Erika, C0 del
-  [plan de ejecución](../PLAN_EJECUCION_HOJA_DE_RUTA.md)). Hay que cuidar el índice único del teléfono (se necesita una huella
+  plan de ejecución (`docs/PLAN_EJECUCION_HOJA_DE_RUTA.md`, repositorio privado control-entes-documentos)). Hay que cuidar el índice único del teléfono (se necesita una huella
   para la unicidad) y el envío de WhatsApp.
 - **P13 · Enmascarado en el servidor.** Hoy `maskPII` oculta nombres y documentos solo en el navegador. El backend debe
   devolver ya enmascarado el dato personal (por ejemplo el asunto) a quien no necesita verlo completo.
@@ -618,7 +618,7 @@ define en [../HOJA_DE_RUTA_README.md](../HOJA_DE_RUTA_README.md) (Fase 2, §2.5)
 - **P29 · Matriz de permisos por endpoint** (rol × recurso × operación) sacada de las políticas reales de la base:
   [MATRIZ_PERMISOS.md](MATRIZ_PERMISOS.md). Cada fila × cada rol no autorizado debe tener su prueba de 403; todo intento
   denegado se registra sin datos personales. El rol efectivo depende del segundo factor (`current_rol()`, script 27).
-- **Metas de concurrencia.** Hoy: unos 80 usuarios simultáneos (dato de Erika, 1-dic-2026; `HOJA_DE_RUTA_README.md`, sección
+- **Metas de concurrencia.** Hoy: unos 80 usuarios simultáneos (dato de Erika, 1-dic-2026; `docs/HOJA_DE_RUTA_README.md` (repositorio privado control-entes-documentos), sección
   2.3). **Por definir:** el crecimiento esperado a dos años y si se prueba con 3 veces esa cifra (unos 240, propuesta por
   confirmar; E3 del plan). Con esa meta se fijan las pruebas de carga (P28) y se decide sobre la auditoría (P25) y sobre
   RLS (P26).
@@ -748,7 +748,7 @@ Leyenda: ⬜ no iniciada · 🔵 en curso · ✅ terminada · ⛔ bloqueada. Fec
 | 2026-11-16 | F3 | 4c parte 2 en main (PR #39). Integridad y respaldo de archivos en Configuración → Copias de seguridad (último pendiente de Planes en la 3.0): «Verificar archivos» comprueba que cada soporte y documento exista y conserve su huella SHA-256; «Descargar archivos (ZIP)» los baja con un MANIFIESTO.csv. El ZIP es idéntico byte por byte al de la 2.x (prueba con zipCrear y crc32 reales). Prueba de importar con más tiempo de espera (fallaba solo con carga). |
 | 2026-11-16 | F3 | **F3 terminada:** respaldo de archivos en main (PR #40). Todas las pantallas de la 2.x están en la 3.0. |
 | 2026-11-16 | F4 | F4 iniciada. **Decisión de Erika:** sin Alembic (Python no está instalado; Alembic va con el backend de la F5, para DATIC). Huella del esquema de solo lectura (`supabase/consultas/huella_esquema.sql`), calculada sobre los scripts con PGlite (`npm run bd:huella`), guardada en `supabase/huella_esquema.json` y revisada en `npm run verificar`; comparación con producción con `--comparar`. |
-| 2026-11-16 | F4 | Huella del esquema en main (PR #41). **Documento de entrega a DATIC** en `docs/ENTREGA_DATIC.md`: estado, qué se entrega, arquitectura, base bajo control, seguridad, las dos opciones (seguir con Supabase o instalar en el servidor de la Alcaldía, en dos caminos) y hoja de ruta F5 a F8. |
+| 2026-11-16 | F4 | Huella del esquema en main (PR #41). **Documento de entrega a DATIC** en `docs/ENTREGA_DATIC.md` (repositorio privado control-entes-documentos): estado, qué se entrega, arquitectura, base bajo control, seguridad, las dos opciones (seguir con Supabase o instalar en el servidor de la Alcaldía, en dos caminos) y hoja de ruta F5 a F8. |
 | 2026-11-17 | — | Preparación del piloto con Control Interno: recorrido de las 71 pantallas con los 5 roles en Edge sin errores; PWA en línea instalable sin errores. Correcciones publicadas (#35 y #36): ícono de la 2.x (PR #43), errores del navegador en Salud del sistema y «Notificada hoy» de 7 p. m. a medianoche en las dos versiones (PR #44), «Mi cuenta y seguridad» en la 3.0 (PR #45). Manuales en Word y PDF en `docs/manuales/`. |
 | 2026-11-17 | F4 | Comparación de la huella con producción (consulta de solo lectura): 28 funciones difieren solo por saltos de línea de Windows; 5 difieren de verdad (`audit_trigger`, `directorio_validar`, `cargar_historico`, `pm_revisar_avance`, `pm_importar`); `pm_avisos` y las columnas `config.avisos_*` no están porque el script 24 no se ha corrido (esperado); el rol anon tiene permisos por defecto de Supabase en algunas tablas y vistas, sin fuga de datos porque todas tienen RLS sin políticas para anon y las vistas usan security_invoker. **Decisión de Erika:** revisar las 5 funciones y quitar esos permisos (script 27) después del piloto, primero en `control-entes-prueba`, con copia de seguridad y su aprobación. |
 | 2026-11-17 | — | Contenido a lo ancho de la pantalla (PR #48) y estilos de la tarjeta de la Resolución en planes, que salía con el texto pegado en las dos versiones (PR #49); ambos publicados y verificados. Etiqueta `v3.0-piloto` en 4de4171 como punto de restauración. **Manual 5 de Planes de mejoramiento** en `docs/manuales/`: paso a paso con 23 pantallazos de la demo, ejemplos y preguntas frecuentes. |

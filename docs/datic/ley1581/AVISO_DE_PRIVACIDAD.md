@@ -82,7 +82,7 @@ Dice «según el caso» porque de quien solo usa la aplicación no se guardan ca
 | 2. Tratamiento y finalidad | «Datos de quien usa la aplicación», «Datos de otras personas» y «Para qué» | Completo; finalidades por confirmar con DATIC |
 | 3. Derechos del titular | «Sus derechos» | Completo (Ley 1581, art. 8) |
 | 4. Mecanismos para conocer la política | «Política de tratamiento» | Completo: enlaza la página oficial; versión y acto que adopta la política, por verificar |
-| Datos sensibles (facultativo) | «Datos sensibles» | La app no los pide; por verificar si aparecen en PDF o textos libres (`docs/LEY_1581_README.md`, punto P16) |
+| Datos sensibles (facultativo) | «Datos sensibles» | La app no los pide; por verificar si aparecen en PDF o textos libres (`docs/LEY_1581_README.md` (repositorio privado control-entes-documentos), punto P16) |
 
 ## 5. De dónde salen los datos que se nombran (código)
 
@@ -122,7 +122,7 @@ Dice «según el caso» porque de quien solo usa la aplicación no se guardan ca
 - **Versión del aviso:** «Versión 1», visible al pie del texto completo, para poder demostrar qué texto estaba vigente.
 - **Autorización:** según el art. 10, literal a, de la Ley 1581, no se requiere autorización para información requerida
   por una entidad pública en ejercicio de sus funciones legales. Si esa excepción cubre a cada grupo de titulares
-  (usuarios, gabinete, titulares de entes, particulares citados) está por verificar (`docs/LEY_1581_README.md`, punto
+  (usuarios, gabinete, titulares de entes, particulares citados) está por verificar (`docs/LEY_1581_README.md` (repositorio privado control-entes-documentos), punto
   P3): lo define DATIC, que pide concepto jurídico si lo considera necesario. Si se concluye que se necesita
   autorización para algún grupo, la app tendría que guardar la prueba (quién aceptó, qué versión y cuándo), lo que es
   un cambio de base de datos con script nuevo.
@@ -134,8 +134,8 @@ Dice «según el caso» porque de quien solo usa la aplicación no se guardan ca
 - Versión vigente y acto administrativo que adopta la política. La página enlazada (consultada el 20-dic-2026) se titula
   «Políticas de seguridad de la información y protección de datos personales», trae el adjunto «Politica Tratamiento Datos
   Personales.pdf» con la descripción «2020» y fecha de publicación 08/11/2024; el PDF no se pudo leer de forma automática
-  (respuesta 403). El aviso no los nombra (ver `POLITICA_APLICADA_A_LA_APP.md` §1).
+  (respuesta 403). El aviso no los nombra (ver `docs/datic/ley1581/POLITICA_APLICADA_A_LA_APP.md` (repositorio privado control-entes-documentos) §1).
 - Si la excepción del art. 10, literal a, cubre a todos los grupos de titulares (DATIC, con concepto jurídico si lo considera
   necesario).
-- Si la aplicación debe nombrar a WhatsApp y a Gmail en el aviso (DATIC, con `ENCARGADOS_Y_TRANSFERENCIA.md`).
+- Si la aplicación debe nombrar a WhatsApp y a Gmail en el aviso (DATIC, con `docs/datic/ley1581/ENCARGADOS_Y_TRANSFERENCIA.md` (repositorio privado control-entes-documentos)).
 - Revisión de este texto por DATIC.

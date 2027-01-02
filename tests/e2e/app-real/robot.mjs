@@ -49,7 +49,7 @@ const falta = faltantes(env);
 if (falta.length) {
   console.error(
     'NO SE CORRE el robot: faltan ' + falta.join(', ') + '.\n' +
-      'Las cuentas ficticias y sus secretos los crea el coordinador (docs/backend/PRUEBAS_APP_REAL.md §3).'
+      'Las cuentas ficticias y sus secretos los crea el coordinador (repositorio privado control-entes-documentos, docs/backend/PRUEBAS_APP_REAL.md §3).'
   );
   process.exit(2);
 }
