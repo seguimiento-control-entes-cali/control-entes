@@ -95,6 +95,12 @@ Nunca se edita el archivo publicado: se edita `src/` y se reconstruye. Detalle e
 | [docs/PLANES_DE_MEJORAMIENTO.md](docs/PLANES_DE_MEJORAMIENTO.md) | Formatos PM_01 y F14/F14.1, indicadores, flujo de avances, importación y exportación |
 | [CHANGELOG.md](CHANGELOG.md) | Historial de versiones |
 
+## Derechos
+
+Todos los derechos reservados. El código se publica solo para consulta y transparencia; no se puede copiar,
+modificar, distribuir ni usar sin autorización previa y escrita. Autoría, derechos morales y patrimoniales y
+condiciones en [LICENSE.md](LICENSE.md).
+
 ## Licencia y terceros
 
 Software de uso institucional de la Alcaldía Distrital de Santiago de Cali. Componentes de terceros en
