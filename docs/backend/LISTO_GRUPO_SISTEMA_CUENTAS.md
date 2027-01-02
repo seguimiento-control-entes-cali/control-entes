@@ -37,7 +37,7 @@ y `CE_ALMACEN_MODO=supabase`; si falta una, el servidor nuevo no arranca y Rende
 para los entornos de prueba y ensayo (ahí se encienden los cuatro grupos sin funciones reales, p. ej.
 `backend/tests/contrato/test_monitor_procesos.py:56`).
 
-Pruebas nuevas en `backend/tests/contrato/test_interruptor.py` (sección 5).
+Pruebas nuevas en `backend/tests/contrato/test_interruptor.py` (sección 7).
 
 ## 3. Revisión de cada operación (paridad con Supabase directo)
 
@@ -141,7 +141,7 @@ la auditoría y en `cuentas_eventos` igual que hoy. **Por eso no se prueban el d
 Requisitos, en este orden:
 
 1. Este PR validado por otro agente, con GitHub en verde, y unido.
-2. La copia de las 11 p. m. de la noche anterior creada y cifrada (Configuración → Copias) y Salud del sistema sin errores pendientes.
+2. La copia de las 11 p. m. de la noche anterior creada y cifrada (Configuración → Copias de seguridad) y Salud del sistema sin errores pendientes.
 3. El «sí» de Erika ese día. Fuera de las horas de más uso.
 
 Pasos:
@@ -177,7 +177,7 @@ Después de recargar la aplicación (cada pestaña lee el interruptor cada 60 s,
 | Pantalla | Qué mirar |
 |---|---|
 | *Configuración* | Carga igual que antes: días del semáforo, correo disciplinario, firmante de planes, resumen, avisos de planes, avisos de requerimientos con Hervin en la copia y «Enviar también a las dependencias» apagada. **No tocar «Guardar».** |
-| *Configuración → Copias* | Sale la lista de copias con la de anoche. Descargar una copia es opcional (queda anotado en `descargas`, es una descarga real) |
+| *Configuración → Copias de seguridad* | Sale la lista de copias con la de anoche. Descargar una copia es opcional (queda anotado en `descargas`, es una descarga real) |
 | *Configuración → Salud del sistema* | Carga; no sale «volvió a Supabase». **No** marcar nada como revisado |
 | *Configuración → «Ver qué se enviaría hoy»* (avisos de requerimientos y de planes) | Se puede: es una vista previa y no envía nada (`{vista_previa:true}`, `supabase/functions/avisos-requerimientos/index.ts:220`) |
 | *Gestión de cuentas* | Carga la lista de dependencias y cuentas y «Otras cuentas», igual que antes. **No** invitar, activar, desactivar, reenviar enlace, pedir clave temporal, cambiar titular ni guardar |
@@ -197,10 +197,19 @@ En el registro de Render, tras abrir: `GET /api/v1/sistema/configuracion`, `/sis
 - **No usar *Rollback*** (devuelve también las variables de ese día). Lo ya hecho no se deshace: una invitación enviada queda enviada.
 - Si el servidor se cae, cada pestaña vuelve sola a Supabase y no reintenta ese módulo en 5 minutos.
 
-## 7. Pruebas (salidas reales en el equipo)
+## 7. Pruebas (salidas reales en el equipo, 2-ene-2027)
 
-Ver el PR de esta rama: ahí quedan las salidas de `npm run verificar` (frontend), `npm run formato:revisar`, `npm run lint`,
-`npm test` (raíz) y `uv run pytest` (backend), y las pruebas nuevas con y sin la corrección.
+| Prueba | Resultado |
+|---|---|
+| `backend/tests/contrato/test_interruptor.py` (10 casos nuevos del grupo 4 + los de antes) | **22 passed in 2.11s** |
+| Las mismas **sin** la corrección 2.1 (la línea que agrega los problemas, desactivada a mano y restaurada) | **8 failed, 14 passed**: los 8 casos de producción sin funciones o sin almacén arrancaban |
+| `uv run pytest` completo (sin base: las de integración se omiten sin `CE_PG_ADMIN_URL`) | **3697 passed, 887 skipped, 9 xfailed in 843.42s** |
+| `ruff check`, `ruff format --check`, `mypy`, `lint-imports` (4 kept, 0 broken), `openapi --revisar` | sin problemas; «openapi.json está al día» (la corrección no cambia rutas) |
+| `frontend/`: `npm run verificar` | Primera pasada: tipos de la base, huella, formato, tipos y lint bien; **4 pruebas fallaron en 3 archivos** (una de ellas `src/app/Mando.test.tsx:57`, espera de `findByText` con el portátil cargado: los demás nombres se cortaron en la salida). Esta rama no cambia el frontend. Repetida la batería de pruebas sola (`npx vitest run`): **150 archivos, 993 passed**. `npm run build`: termina (genera `dist/sw.js`) |
+| Raíz: `npm run formato:revisar` | «All matched files use Prettier code style!» |
+| Raíz: `npm run lint` | sin errores |
+| Raíz: `npm test` | «Todas las pruebas pasaron en UTC y America/Bogota.» (salida 0; las de PGlite se omiten sin `CE_PGLITE`) |
+| Robot E2E con Supabase local y **los cuatro grupos en completo** (`tests/e2e/app-real/backend-local.mjs:77-80`; cuentas: desactivar y activar por `/cuentas/acciones`, `trafico.mjs:46-47`) | Última corrida en GitHub: 52664327677 (30-dic, rama del grupo 3, success). Con esta rama: resultado en el PR |
 
 ## 8. Registro de la ejecución (se llena ese día)
 
