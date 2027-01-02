@@ -75,3 +75,49 @@ def test_solo_acepta_get() -> None:
         assert cliente.post("/api/v1/interruptor").status_code == 405
         assert cliente.put("/api/v1/interruptor", json={"grupos": {}}).status_code == 405
         assert cliente.get("/api/v1/interruptor").json() == {"grupos": {"lectura": "completo"}}
+
+
+# --- Grupo 4 (docs/backend/LISTO_GRUPO_SISTEMA_CUENTAS.md §2.1) ----------------------------------------------------
+
+_PRODUCCION = {
+    "CE_ENTORNO": "produccion",
+    "CE_ORIGENES_PERMITIDOS": "https://app.ejemplo.test",
+    "CE_SUPABASE_URL": "https://abcdefghijklmnopqrst.supabase.co",
+    "CE_SUPABASE_CLAVE_PUBLICABLE": "sb_publishable_" + "a" * 30,
+}
+_TODOS = "lectura:completo,requerimientos:completo,planes:completo,sistema_cuentas:completo"
+
+
+@pytest.mark.parametrize("modo", ["completo", "solo_lectura"])
+@pytest.mark.parametrize(
+    ("faltan", "variables"),
+    [
+        ({"CE_FUNCIONES_MODO", "CE_ALMACEN_MODO"}, {}),
+        ({"CE_FUNCIONES_MODO"}, {"CE_ALMACEN_MODO": "supabase"}),
+        ({"CE_ALMACEN_MODO"}, {"CE_FUNCIONES_MODO": "supabase"}),
+        ({"CE_FUNCIONES_MODO"}, {"CE_ALMACEN_MODO": "supabase", "CE_FUNCIONES_MODO": "apagado"}),
+    ],
+)
+def test_en_produccion_sistema_cuentas_exige_funciones_y_almacen(
+    modo: str, faltan: set[str], variables: dict[str, str]
+) -> None:
+    with pytest.raises(ErrorConfiguracion) as error:
+        Config.desde_entorno({**_PRODUCCION, **variables, VAR_GRUPOS_API: f"lectura:completo,sistema_cuentas:{modo}"})
+    nombrados = {v for v in ("CE_FUNCIONES_MODO", "CE_ALMACEN_MODO") for p in error.value.problemas if v in p}
+    assert nombrados == faltan
+    assert all("sistema_cuentas" in p for p in error.value.problemas)
+
+
+def test_en_produccion_sistema_cuentas_arranca_con_funciones_y_almacen() -> None:
+    config = Config.desde_entorno(
+        {**_PRODUCCION, "CE_FUNCIONES_MODO": "supabase", "CE_ALMACEN_MODO": "supabase", VAR_GRUPOS_API: _TODOS}
+    )
+    assert ("sistema_cuentas", "completo") in config.grupos_api
+
+
+def test_sin_sistema_cuentas_o_fuera_de_produccion_no_se_exige() -> None:
+    # Los grupos 1 a 3 en producción no cambian (hoy el servidor real corre así)
+    tres = "lectura:completo,requerimientos:completo,planes:completo"
+    assert len(Config.desde_entorno({**_PRODUCCION, VAR_GRUPOS_API: tres}).grupos_api) == 3
+    # Pruebas y ensayos encienden los cuatro grupos sin funciones reales (tests/contrato/test_monitor_procesos.py)
+    assert len(Config.desde_entorno({**_BASE, VAR_GRUPOS_API: _TODOS}).grupos_api) == 4

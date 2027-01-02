@@ -313,6 +313,7 @@ class Config:
 
         grupos_api, errores_grupos = _validar_grupos(env.get(VAR_GRUPOS_API, ""))
         problemas.extend(errores_grupos)
+        problemas.extend(_problemas_del_grupo_sistema_cuentas(entorno, grupos_api, almacen, funciones))
 
         monitor, errores_monitor = _leer_monitor(env)
         problemas.extend(errores_monitor)
@@ -436,6 +437,26 @@ def _leer_limites(env: Mapping[str, str]) -> tuple[ConfigLimites, list[str]]:
         if problema:
             problemas.append(problema)
     return ConfigLimites(**valores), problemas
+
+
+def _problemas_del_grupo_sistema_cuentas(
+    entorno: Entorno,
+    grupos: tuple[tuple[GrupoApi, ModoGrupo], ...],
+    almacen: ModoAlmacen,
+    funciones: ModoFunciones,
+) -> list[str]:
+    """Grupo 4 (docs/backend/LISTO_GRUPO_SISTEMA_CUENTAS.md §2.1): en producción, ``sistema_cuentas`` encendido (en
+    cualquier modo) exige las funciones del servidor y el almacén conectados. Sin ellos, cada copia, vista previa de
+    avisos, lista de copias e invitación respondería 503 y la 3.0 volvería sola a Supabase apagando el módulo: el grupo
+    parecería encendido sin estarlo. Así el servidor nuevo no arranca y Render mantiene el anterior (error visible)."""
+    if entorno != "produccion" or not any(g == "sistema_cuentas" for g, _ in grupos):
+        return []
+    problemas: list[str] = []
+    if funciones != "supabase":
+        problemas.append(f"Con sistema_cuentas en {VAR_GRUPOS_API} hace falta {VAR_FUNCIONES_MODO}=supabase")
+    if almacen != "supabase":
+        problemas.append(f"Con sistema_cuentas en {VAR_GRUPOS_API} hace falta {VAR_ALMACEN_MODO}=supabase")
+    return problemas
 
 
 def _validar_grupos(texto: str) -> tuple[tuple[tuple[GrupoApi, ModoGrupo], ...], list[str]]:
