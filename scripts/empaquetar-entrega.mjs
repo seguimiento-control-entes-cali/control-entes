@@ -13,7 +13,9 @@
                            scripts que se ejecutan aparte (los que el 00 no trae)
      4-funciones-supabase/ las 4 funciones del servidor (Edge Functions)
      5-backend/            Dockerfile, .env.example y la referencia a la imagen publicada en ghcr.io
-     6-documentos/         manuales, expediente (PDF) y guías de instalación
+     6-documentos/         manuales y guías de instalación; el expediente (PDF), INSTALACION_Y_MIGRACION.md y
+                           LIMITACIONES_Y_PENDIENTES.md SOLO si se indica una copia del repositorio PRIVADO
+                           control-entes-documentos con la variable CE_DOCUMENTOS_PRIVADOS (ver DOCUMENTOS_PRIVADOS)
      LEEME_ENTREGA.md      orden de instalación para la opción (a) y la (b), y variables y secretos (SOLO NOMBRES)
      MANIFIESTO_SHA256.txt huella SHA-256 de cada archivo (se comprueba con `sha256sum -c` en Linux)
    y al lado, build/entrega-datic-<AAAAMMDD>-<commit>.zip.
@@ -489,15 +491,15 @@ export const DOC_SECRETOS = {
     SUPABASE_SERVICE_ROLE_KEY: ['Copia externa semanal: descargar los datos', 'Sí', 'Administrador del repositorio (Settings → Secrets → Actions)'],
     RESPALDO_CLAVE_CIFRADO: ['Copia externa semanal: frase de cifrado (20 caracteres o más)', 'Sí', 'Administrador del repositorio'],
     CE_PRUEBA_BD_URL: ['Pruebas reales y de carga del backend, y robot de la app con backend, contra la base de prueba (rol ce_app)', 'Sí', 'Administrador del repositorio'],
-    CE_E2E_CLAVE_ADMIN: ['Robot E2E de la app real: contraseña de la cuenta ficticia e2e.admin (Super administrador)', 'Sí', 'Administrador del repositorio (solo cuentas ficticias de control-entes-prueba; docs/backend/PRUEBAS_APP_REAL.md)'],
-    CE_E2E_TOTP_ADMIN: ['Robot E2E: semilla TOTP del segundo factor de e2e.admin', 'Sí', 'Administrador del repositorio (solo cuentas ficticias de control-entes-prueba; docs/backend/PRUEBAS_APP_REAL.md)'],
-    CE_E2E_CLAVE_ALCALDE: ['Robot E2E: contraseña de la cuenta ficticia e2e.alcalde', 'Sí', 'Administrador del repositorio (solo cuentas ficticias de control-entes-prueba; docs/backend/PRUEBAS_APP_REAL.md)'],
-    CE_E2E_CLAVE_CI: ['Robot E2E: contraseña de la cuenta ficticia e2e.ci (Control Interno)', 'Sí', 'Administrador del repositorio (solo cuentas ficticias de control-entes-prueba; docs/backend/PRUEBAS_APP_REAL.md)'],
-    CE_E2E_CLAVE_SECRETARIO: ['Robot E2E: contraseña de la cuenta ficticia e2e.secretario', 'Sí', 'Administrador del repositorio (solo cuentas ficticias de control-entes-prueba; docs/backend/PRUEBAS_APP_REAL.md)'],
-    CE_E2E_CLAVE_ENLACE: ['Robot E2E: contraseña de la cuenta ficticia e2e.enlace', 'Sí', 'Administrador del repositorio (solo cuentas ficticias de control-entes-prueba; docs/backend/PRUEBAS_APP_REAL.md)'],
-    CE_E2E_CLAVE_OBJETIVO: ['Robot E2E: contraseña de la cuenta ficticia e2e.objetivo (la que se desactiva y activa)', 'Sí', 'Administrador del repositorio (solo cuentas ficticias de control-entes-prueba; docs/backend/PRUEBAS_APP_REAL.md)'],
-    CE_RENDER_URLS: ['Servidores de Render que vigila «Render al día»: lista completa, separada por comas; vacía = solo el de prueba', 'No', 'Administrador del repositorio (variable, opcional; docs/backend/GUIA_RENDER_DESPLIEGUE_EN_VERDE.md)'],
-    CE_CARGA_RENDER_CUENTAS: ['Prueba de carga contra el servidor de prueba en Render (opcional): cuentas ficticias extra en JSON [{correo, clave}], solo @ficticio.test', 'Sí', 'Administrador del repositorio (solo cuentas ficticias de control-entes-prueba; docs/backend/PRUEBA_CARGA_B44.md §12)'],
+    CE_E2E_CLAVE_ADMIN: ['Robot E2E de la app real: contraseña de la cuenta ficticia e2e.admin (Super administrador)', 'Sí', 'Administrador del repositorio (solo cuentas ficticias de control-entes-prueba; repositorio privado control-entes-documentos, docs/backend/PRUEBAS_APP_REAL.md)'],
+    CE_E2E_TOTP_ADMIN: ['Robot E2E: semilla TOTP del segundo factor de e2e.admin', 'Sí', 'Administrador del repositorio (solo cuentas ficticias de control-entes-prueba; repositorio privado control-entes-documentos, docs/backend/PRUEBAS_APP_REAL.md)'],
+    CE_E2E_CLAVE_ALCALDE: ['Robot E2E: contraseña de la cuenta ficticia e2e.alcalde', 'Sí', 'Administrador del repositorio (solo cuentas ficticias de control-entes-prueba; repositorio privado control-entes-documentos, docs/backend/PRUEBAS_APP_REAL.md)'],
+    CE_E2E_CLAVE_CI: ['Robot E2E: contraseña de la cuenta ficticia e2e.ci (Control Interno)', 'Sí', 'Administrador del repositorio (solo cuentas ficticias de control-entes-prueba; repositorio privado control-entes-documentos, docs/backend/PRUEBAS_APP_REAL.md)'],
+    CE_E2E_CLAVE_SECRETARIO: ['Robot E2E: contraseña de la cuenta ficticia e2e.secretario', 'Sí', 'Administrador del repositorio (solo cuentas ficticias de control-entes-prueba; repositorio privado control-entes-documentos, docs/backend/PRUEBAS_APP_REAL.md)'],
+    CE_E2E_CLAVE_ENLACE: ['Robot E2E: contraseña de la cuenta ficticia e2e.enlace', 'Sí', 'Administrador del repositorio (solo cuentas ficticias de control-entes-prueba; repositorio privado control-entes-documentos, docs/backend/PRUEBAS_APP_REAL.md)'],
+    CE_E2E_CLAVE_OBJETIVO: ['Robot E2E: contraseña de la cuenta ficticia e2e.objetivo (la que se desactiva y activa)', 'Sí', 'Administrador del repositorio (solo cuentas ficticias de control-entes-prueba; repositorio privado control-entes-documentos, docs/backend/PRUEBAS_APP_REAL.md)'],
+    CE_RENDER_URLS: ['Servidores de Render que vigila «Render al día»: lista completa, separada por comas; vacía = solo el de prueba', 'No', 'Administrador del repositorio (variable, opcional; repositorio privado control-entes-documentos, docs/backend/GUIA_RENDER_DESPLIEGUE_EN_VERDE.md)'],
+    CE_CARGA_RENDER_CUENTAS: ['Prueba de carga contra el servidor de prueba en Render (opcional): cuentas ficticias extra en JSON [{correo, clave}], solo @ficticio.test', 'Sí', 'Administrador del repositorio (solo cuentas ficticias de control-entes-prueba; repositorio privado control-entes-documentos, docs/backend/PRUEBA_CARGA_B44.md §12)'],
     CE_PRUEBA_URL: ['Variable (no secreta): mantener activo el proyecto de prueba', 'No', 'Administrador del repositorio (Variables)'],
     CE_PRUEBA_CLAVE_PUBLICABLE: ['Variable (no secreta): clave publicable del proyecto de prueba', 'No', 'Administrador del repositorio (Variables)']
   }
@@ -537,6 +539,14 @@ export function revisarDocumentacionVariables(vars, doc = DOC_SECRETOS) {
 function tabla(cabeza, filas) {
   return [`| ${cabeza.join(' | ')} |`, `|${cabeza.map(() => '---').join('|')}|`, ...filas.map(f => `| ${f.join(' | ')} |`)].join('\n');
 }
+/* Frase del LEEME sobre los documentos del repositorio privado (incluidos o no). */
+export function textoPrivados(p = { incluidos: false, commit: '' }) {
+  const lista = DOCUMENTOS_PRIVADOS.map(f => `\`${path.posix.basename(f)}\``).join(', ');
+  return p && p.incluidos
+    ? `Incluye también, desde el repositorio privado \`${REPOSITORIO_DOCUMENTOS}\`${p.commit ? ` (commit \`${p.commit}\`)` : ''}: ${lista}.`
+    : `**No incluye** ${lista}: están en el repositorio privado \`${REPOSITORIO_DOCUMENTOS}\` (misma ruta \`docs/datic/…\`); se piden a la responsable de la aplicación.`;
+}
+
 export function generarLeeme(d) {
   const filasGrupo = (grupo, donde) =>
     [...d.vars[grupo].entries()].sort(([a], [b]) => compararRutas(a, b)).map(([n, f]) => {
@@ -563,7 +573,7 @@ export function generarLeeme(d) {
 | \`${CARPETAS.base}/\` | \`00_instalar_todo.sql\` (regenerado y comparado byte a byte con el del repositorio: idéntico), \`instalar_como_produccion.sql\` (sin el 24, como está producción) y \`aparte/\` con los scripts que el 00 no trae porque se ejecutan aparte. |
 | \`${CARPETAS.funciones}/\` | Las funciones del servidor (Edge Functions de Supabase, Deno): ${d.funciones.map(f => `\`${f}\``).join(', ')}. |
 | \`${CARPETAS.backend}/\` | \`Dockerfile\`, \`.env.example\` y \`IMAGEN_CONTENEDOR.md\` (dónde está la imagen publicada). El código del backend está en \`${CARPETAS.fuente}/backend/\`. |
-| \`${CARPETAS.documentos}/\` | Manuales (Word y PDF), el expediente técnico para DATIC (PDF) y las guías de instalación, migración, respaldos, pendientes y de este paquete. |
+| \`${CARPETAS.documentos}/\` | Manuales (Word y PDF) y las guías de despliegue, del servidor, de respaldos y de este paquete. ${textoPrivados(d.privados)} |
 
 ### 1.1 El instalador de la base
 
@@ -575,7 +585,7 @@ ${tabla(['Script', 'Motivo (de scripts/generar-instalador.mjs)'], d.aparte.map((
 
 ## 2. Opción (a): seguir con Supabase en la nube + backend en Render (como hoy)
 
-Es la única opción que funciona hoy sin desarrollo (\`${CARPETAS.documentos}/INSTALACION_Y_MIGRACION.md\` §2).
+Es la única opción que funciona hoy sin desarrollo (\`INSTALACION_Y_MIGRACION.md\` §2; dónde está: fila \`${CARPETAS.documentos}/\` de la sección 1).
 Orden para montar una instalación NUEVA igual a la actual (detalle paso a paso en \`INSTALACION_Y_MIGRACION.md\` §3):
 
 1. Crear el proyecto de Supabase (región us-east-1 como hoy) y **en un proyecto vacío** ejecutar
@@ -698,9 +708,6 @@ export function construirApp3(raiz, destino) {
 /* ---------------------------------------------------------------- 10. todo junto */
 let importaciones = 0;
 const DOCUMENTOS = [
-  'docs/datic/Control de Entes - Documentacion tecnica para DATIC.pdf',
-  'docs/datic/INSTALACION_Y_MIGRACION.md',
-  'docs/datic/LIMITACIONES_Y_PENDIENTES.md',
   'docs/datic/GUIA_PAQUETE_ENTREGA.md',
   'docs/backend/INSTALACION_SERVIDOR.md',
   'docs/DESPLIEGUE.md',
@@ -708,8 +715,25 @@ const DOCUMENTOS = [
   'supabase/README.md',
   'backend/README.md'
 ];
+/* Documentos que desde el 2-ene-2027 están en el repositorio PRIVADO seguimiento-control-entes-cali/control-entes-documentos,
+   con la misma ruta. No están en el público, así que el paquete solo los lleva si se le da la carpeta de una copia local
+   de ese repositorio (opción documentosPrivados o variable CE_DOCUMENTOS_PRIVADOS). Sin ella, el paquete se arma igual y
+   el LEEME dice dónde están. Con ella, deben estar los tres (si falta uno, se detiene) y pasan por la misma revisión de
+   secretos y archivos prohibidos que todo lo demás. El flujo de GitHub (paquete-entrega.yml) no la da: el artefacto de un
+   repositorio público no debe llevar documentos privados. */
+export const REPOSITORIO_DOCUMENTOS = 'seguimiento-control-entes-cali/control-entes-documentos';
+export const DOCUMENTOS_PRIVADOS = [
+  'docs/datic/Control de Entes - Documentacion tecnica para DATIC.pdf',
+  'docs/datic/INSTALACION_Y_MIGRACION.md',
+  'docs/datic/LIMITACIONES_Y_PENDIENTES.md'
+];
 
-export async function empaquetar({ raiz = RAIZ_REPO, construirApp = construirApp3, registrar = console.log } = {}) {
+export async function empaquetar({
+  raiz = RAIZ_REPO,
+  construirApp = construirApp3,
+  registrar = console.log,
+  documentosPrivados = process.env.CE_DOCUMENTOS_PRIVADOS || ''
+} = {}) {
   const fallar = (titulo, lista) => {
     const e = new Error(`${titulo}:\n  - ${lista.join('\n  - ')}`);
     e.lista = lista;
@@ -765,6 +789,23 @@ export async function empaquetar({ raiz = RAIZ_REPO, construirApp = construirApp
   const faltan = DOCUMENTOS.filter(f => !fs.existsSync(path.join(fuente, f)));
   if (faltan.length) fallar('Faltan documentos que el paquete debe llevar', faltan);
   for (const f of DOCUMENTOS) copiar(path.join(fuente, f), path.join(dir, CARPETAS.documentos, path.basename(f) === 'README.md' ? `${f.split('/')[0]}-README.md` : path.basename(f)));
+  let privados = { incluidos: false, commit: '' };
+  if (documentosPrivados) {
+    const carpetaPrivada = path.resolve(documentosPrivados);
+    const faltanPrivados = DOCUMENTOS_PRIVADOS.filter(f => !fs.existsSync(path.join(carpetaPrivada, f)));
+    if (faltanPrivados.length) fallar(`Faltan documentos en la copia del repositorio privado (${carpetaPrivada})`, faltanPrivados);
+    for (const f of DOCUMENTOS_PRIVADOS) copiar(path.join(carpetaPrivada, f), path.join(dir, CARPETAS.documentos, path.basename(f)));
+    let commitPrivado = '';
+    try {
+      commitPrivado = git(carpetaPrivada, ['rev-parse', 'HEAD']).toString().trim();
+    } catch {
+      commitPrivado = '';
+    }
+    privados = { incluidos: true, commit: commitPrivado };
+    registrar(`  documentos privados: ${DOCUMENTOS_PRIVADOS.length} de ${REPOSITORIO_DOCUMENTOS}${commitPrivado ? ` (commit ${commitPrivado.slice(0, 7)})` : ''}`);
+  } else {
+    registrar(`  documentos privados: no incluidos (dé CE_DOCUMENTOS_PRIVADOS con la carpeta de ${REPOSITORIO_DOCUMENTOS} para incluirlos)`);
+  }
   const manuales = path.join(fuente, 'docs', 'manuales');
   if (!fs.existsSync(manuales) || !fs.readdirSync(manuales).length) fallar('Faltan los manuales', ['docs/manuales/']);
   copiarCarpeta(manuales, path.join(dir, CARPETAS.documentos, 'manuales'));
@@ -784,7 +825,7 @@ export async function empaquetar({ raiz = RAIZ_REPO, construirApp = construirApp
   // 9. LEEME
   fs.writeFileSync(
     path.join(dir, LEEME),
-    generarLeeme({ commit, fechaCommit: fechaIso, excluidos, supabaseUrl: app.supabaseUrl, construido: app.construido, scriptsEn00, aparte, funciones, vars })
+    generarLeeme({ commit, fechaCommit: fechaIso, excluidos, supabaseUrl: app.supabaseUrl, construido: app.construido, scriptsEn00, aparte, funciones, vars, privados })
   );
 
   // 10. Revisiones de seguridad sobre TODO el paquete
