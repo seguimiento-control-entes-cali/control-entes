@@ -3,6 +3,7 @@
   "version": "3.0.0-f0",
   "description": "Control de Entes 3.0 · Frontend (Etapa 1 del plan de migración, docs/migracion/README.md)",
   "private": true,
+  "license": "UNLICENSED",
   "type": "module",
   "engines": {
     "node": ">=20"

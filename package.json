@@ -3,6 +3,7 @@
   "version": "2.6.2",
   "description": "Control de requerimientos de entes de control · Alcaldía Distrital de Santiago de Cali",
   "private": true,
+  "license": "UNLICENSED",
   "type": "module",
   "engines": {
     "node": ">=18"
