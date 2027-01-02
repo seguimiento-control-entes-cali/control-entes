@@ -167,6 +167,10 @@ Pasos:
    `{"grupos":{"lectura":"completo","requerimientos":"completo","planes":"completo","sistema_cuentas":"completo"}}` y que
    `/api/v1/cuentas` y `/api/v1/sistema/configuracion` sin sesión respondan 401. Si el despliegue falla con «Con sistema_cuentas en
    CE_GRUPOS_API hace falta…», Render sigue con el anterior (grupos 1 a 3): falta la variable que dice el mensaje.
+   En ese caso, **volver a poner enseguida** `CE_GRUPOS_API` = `lectura:completo,requerimientos:completo,planes:completo`
+   (*Save, rebuild, and deploy*): el valor con `sistema_cuentas` queda guardado en *Environment* aunque el despliegue falle, y
+   cualquier despliegue posterior volvería a fallar hasta quitarlo (validador del PR #296; si un reinicio de la instancia en
+   marcha toma ese valor: por verificar).
 
 No hace falta ningún secreto nuevo (sección 3.3).
 
@@ -209,7 +213,7 @@ En el registro de Render, tras abrir: `GET /api/v1/sistema/configuracion`, `/sis
 | Raíz: `npm run formato:revisar` | «All matched files use Prettier code style!» |
 | Raíz: `npm run lint` | sin errores |
 | Raíz: `npm test` | «Todas las pruebas pasaron en UTC y America/Bogota.» (salida 0; las de PGlite se omiten sin `CE_PGLITE`) |
-| Robot E2E con Supabase local y **los cuatro grupos en completo** (`tests/e2e/app-real/backend-local.mjs:77-80`; cuentas: desactivar y activar por `/cuentas/acciones`, `trafico.mjs:46-47`) | Última corrida en GitHub: 52664327677 (30-dic, rama del grupo 3, success). Con esta rama: resultado en el PR |
+| Robot E2E con Supabase local y **los cuatro grupos en completo** (`tests/e2e/app-real/backend-local.mjs:77-80`; cuentas: desactivar y activar por `/cuentas/acciones`, `trafico.mjs:46-47`) | Última corrida en GitHub: 52664327677 (30-dic, rama del grupo 3, success). Con esta rama: run 53271083992 sobre 9db648b, success (comprobado por el validador con la API de GitHub). Corre con `CE_ENTORNO=prueba` (`backend-local.mjs:73`), así que no ejerce la regla de producción de la sección 2.1; esa la cubren las pruebas de contrato |
 
 ## 8. Registro de la ejecución (se llena ese día)
 
